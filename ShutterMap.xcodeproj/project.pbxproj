@@ -1,0 +1,901 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000101 /* ShutterMapApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000201 /* ShutterMapApp.swift */; };
+		A10000000000000000000102 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000202 /* AppDelegate.swift */; };
+		A10000000000000000000103 /* BackgroundScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000203 /* BackgroundScheduler.swift */; };
+		A10000000000000000000104 /* LocationPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000204 /* LocationPoint.swift */; };
+		A10000000000000000000105 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000205 /* AppSettings.swift */; };
+		A10000000000000000000106 /* TrackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000206 /* TrackStore.swift */; };
+		A10000000000000000000107 /* LocationRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000207 /* LocationRecorder.swift */; };
+		A10000000000000000000108 /* CloudSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000208 /* CloudSyncService.swift */; };
+		A10000000000000000000109 /* GPXExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000209 /* GPXExporter.swift */; };
+		A1000000000000000000010A /* PhotoMetadataService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000020A /* PhotoMetadataService.swift */; };
+		A1F012000000000000000101 /* PhotoLibraryAssetReplacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F012000000000000000201 /* PhotoLibraryAssetReplacement.swift */; };
+		A1000000000000000000010B /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000020B /* RootView.swift */; };
+		A1000000000000000000010C /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000020C /* DashboardView.swift */; };
+		A1000000000000000000010D /* TracksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000020D /* TracksView.swift */; };
+		A1000000000000000000010E /* PhotoTaggerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000020E /* PhotoTaggerView.swift */; };
+		A1000000000000000000010F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000020F /* SettingsView.swift */; };
+		A10000000000000000000110 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000210 /* Assets.xcassets */; };
+		A10000000000000000000111 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000211 /* PrivacyInfo.xcprivacy */; };
+		A10000000000000000000112 /* GPXImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000215 /* GPXImporter.swift */; };
+		A10000000000000000000113 /* DailyGPXPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000216 /* DailyGPXPlan.swift */; };
+		A10000000000000000000114 /* DailyGPXExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000217 /* DailyGPXExportService.swift */; };
+		A10000000000000000000115 /* ShutterMap.icon in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000219 /* ShutterMap.icon */; };
+		A10000000000000000000116 /* PurchaseAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000021A /* PurchaseAccess.swift */; };
+		A10000000000000000000117 /* PurchaseManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000021B /* PurchaseManager.swift */; };
+		A10000000000000000000118 /* PurchaseOfferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000021C /* PurchaseOfferView.swift */; };
+		A1000000000000000000011A /* LocationPointDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000221 /* LocationPointDatabase.swift */; };
+		A1000000000000000000011B /* MetadataCloudSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000222 /* MetadataCloudSyncService.swift */; };
+		A1000000000000000000011C /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000223 /* AppLocalization.swift */; };
+		A1000000000000000000011D /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000224 /* Localizable.strings */; };
+		A1000000000000000000011E /* Localizable.stringsdict in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000228 /* Localizable.stringsdict */; };
+		A1000000000000000000011F /* TrackMonthContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000229 /* TrackMonthContext.swift */; };
+		A10000000000000000000120 /* ProductIntroductionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000022A /* ProductIntroductionView.swift */; };
+		A10000000000000000000119 /* InfoPlist.strings (iOS) in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000220 /* InfoPlist.strings (iOS) */; platformFilters = (ios, ); };
+		A10000000000000000000121 /* InfoPlist.strings (macOS) in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000022D /* InfoPlist.strings (macOS) */; platformFilters = (macos, ); };
+		B10000000000000000000101 /* CoreRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000201 /* CoreRegressionTests.swift */; };
+		B10000000000000000000102 /* ShutterMap.storekit in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000021D /* ShutterMap.storekit */; };
+		B1000000000000000000011A /* ShutterMap-Review-Sample-Video.mov in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000021A /* ShutterMap-Review-Sample-Video.mov */; };
+		B10000000000000000000103 /* PlatformResourceRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000203 /* PlatformResourceRegressionTests.swift */; };
+		B10000000000000000000104 /* MapAppearanceRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000204 /* MapAppearanceRegressionTests.swift */; };
+		B10000000000000000000105 /* GPXAuditRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000205 /* GPXAuditRegressionTests.swift */; };
+		B10000000000000000000106 /* MediaAuditRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000206 /* MediaAuditRegressionTests.swift */; };
+		B10000000000000000000117 /* CaptureTimeZoneRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000217 /* CaptureTimeZoneRegressionTests.swift */; };
+		B10000000000000000000118 /* TIFFMetadataSafetyRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000218 /* TIFFMetadataSafetyRegressionTests.swift */; };
+		B10000000000000000000119 /* RAWPhotoLibraryRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000219 /* RAWPhotoLibraryRegressionTests.swift */; };
+		B10000000000000000000107 /* PurchaseAuditRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000207 /* PurchaseAuditRegressionTests.swift */; };
+		D20000000000000000000102 /* StoreKitPurchaseSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000202 /* StoreKitPurchaseSnapshot.swift */; };
+		D20000000000000000000104 /* PurchaseUnlockRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000204 /* PurchaseUnlockRegressionTests.swift */; };
+		C10000000000000000000101 /* CalendarGestureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000201 /* CalendarGestureUITests.swift */; };
+		B10000000000000000000108 /* MapCoordinateRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000208 /* MapCoordinateRegressionTests.swift */; };
+		B10000000000000000000109 /* LocationAccuracyRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000209 /* LocationAccuracyRegressionTests.swift */; };
+		E50000000000000000000101 /* GeographicCoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000201 /* GeographicCoordinateConverter.swift */; };
+		E50000000000000000000102 /* GPXCoordinateImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000202 /* GPXCoordinateImportView.swift */; };
+		E50000000000000000000103 /* GPSCoordinateUITestFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000203 /* GPSCoordinateUITestFixture.swift */; };
+		E50000000000000000000104 /* GPXCoordinateImportUITestFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000204 /* GPXCoordinateImportUITestFixture.swift */; };
+		E50000000000000000000105 /* CoordinateConversionRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000205 /* CoordinateConversionRegressionTests.swift */; };
+		E50000000000000000000106 /* CoordinateImportIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000206 /* CoordinateImportIntegrationTests.swift */; };
+		E50000000000000000000107 /* GPSCoordinateUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000207 /* GPSCoordinateUITests.swift */; };
+		E50000000000000000000108 /* GPXCoordinateImportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000208 /* GPXCoordinateImportUITests.swift */; };
+		E50000000000000000000109 /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000209 /* ThirdPartyNotices.txt */; };
+		E60000000000000000000101 /* MapDisplayCoordinatePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000201 /* MapDisplayCoordinatePolicy.swift */; };
+		E60000000000000000000102 /* MapDisplayRegions.json in Resources */ = {isa = PBXBuildFile; fileRef = E60000000000000000000202 /* MapDisplayRegions.json */; };
+		F71200000000000000000101 /* LocationCloudSchema.swift in Sources */ = {isa = PBXBuildFile; fileRef = F71200000000000000000201 /* LocationCloudSchema.swift */; };
+		F81200000000000000000101 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F81200000000000000000201 /* AppIdentity.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B10000000000000000000301 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000004;
+			remoteInfo = ShutterMap;
+		};
+		C10000000000000000000301 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000004;
+			remoteInfo = ShutterMap;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A10000000000000000000201 /* ShutterMapApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShutterMapApp.swift; sourceTree = "<group>"; };
+		A10000000000000000000202 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		A10000000000000000000203 /* BackgroundScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundScheduler.swift; sourceTree = "<group>"; };
+		A10000000000000000000204 /* LocationPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationPoint.swift; sourceTree = "<group>"; };
+		A10000000000000000000205 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		A10000000000000000000206 /* TrackStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackStore.swift; sourceTree = "<group>"; };
+		A10000000000000000000207 /* LocationRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationRecorder.swift; sourceTree = "<group>"; };
+		A10000000000000000000208 /* CloudSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncService.swift; sourceTree = "<group>"; };
+		A10000000000000000000209 /* GPXExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXExporter.swift; sourceTree = "<group>"; };
+		A1000000000000000000020A /* PhotoMetadataService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMetadataService.swift; sourceTree = "<group>"; };
+		A1F012000000000000000201 /* PhotoLibraryAssetReplacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibraryAssetReplacement.swift; sourceTree = "<group>"; };
+		A1000000000000000000020B /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A1000000000000000000020C /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		A1000000000000000000020D /* TracksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TracksView.swift; sourceTree = "<group>"; };
+		A1000000000000000000020E /* PhotoTaggerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoTaggerView.swift; sourceTree = "<group>"; };
+		A1000000000000000000020F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A10000000000000000000210 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A10000000000000000000211 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A10000000000000000000212 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000213 /* ShutterMap.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShutterMap.entitlements; sourceTree = "<group>"; };
+		A10000000000000000000218 /* ShutterMap-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "ShutterMap-macOS.entitlements"; sourceTree = "<group>"; };
+		A10000000000000000000214 /* ShutterMap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShutterMap.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000215 /* GPXImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXImporter.swift; sourceTree = "<group>"; };
+		A10000000000000000000216 /* DailyGPXPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyGPXPlan.swift; sourceTree = "<group>"; };
+		A10000000000000000000217 /* DailyGPXExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyGPXExportService.swift; sourceTree = "<group>"; };
+		A10000000000000000000219 /* ShutterMap.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = ShutterMap.icon; sourceTree = "<group>"; };
+		A1000000000000000000021A /* PurchaseAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseAccess.swift; sourceTree = "<group>"; };
+		A1000000000000000000021B /* PurchaseManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseManager.swift; sourceTree = "<group>"; };
+		A1000000000000000000021C /* PurchaseOfferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseOfferView.swift; sourceTree = "<group>"; };
+		A1000000000000000000021D /* ShutterMap.storekit */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ShutterMap.storekit; sourceTree = "<group>"; };
+		A1000000000000000000021E /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A1000000000000000000021F /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		A10000000000000000000221 /* LocationPointDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationPointDatabase.swift; sourceTree = "<group>"; };
+		A10000000000000000000222 /* MetadataCloudSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetadataCloudSyncService.swift; sourceTree = "<group>"; };
+		A10000000000000000000223 /* AppLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLocalization.swift; sourceTree = "<group>"; };
+		A10000000000000000000225 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		A10000000000000000000226 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		A10000000000000000000227 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = en; path = en.lproj/Localizable.stringsdict; sourceTree = "<group>"; };
+		A10000000000000000000229 /* TrackMonthContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackMonthContext.swift; sourceTree = "<group>"; };
+		A1000000000000000000022A /* ProductIntroductionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductIntroductionView.swift; sourceTree = "<group>"; };
+		A1000000000000000000022B /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = macOS/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A1000000000000000000022C /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "macOS/zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		B10000000000000000000201 /* CoreRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreRegressionTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000202 /* ShutterMapTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShutterMapTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000203 /* PlatformResourceRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformResourceRegressionTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000204 /* MapAppearanceRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapAppearanceRegressionTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000205 /* GPXAuditRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXAuditRegressionTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000206 /* MediaAuditRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaAuditRegressionTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000217 /* CaptureTimeZoneRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureTimeZoneRegressionTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000218 /* TIFFMetadataSafetyRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TIFFMetadataSafetyRegressionTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000219 /* RAWPhotoLibraryRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAWPhotoLibraryRegressionTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000207 /* PurchaseAuditRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseAuditRegressionTests.swift; sourceTree = "<group>"; };
+		D20000000000000000000202 /* StoreKitPurchaseSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreKitPurchaseSnapshot.swift; sourceTree = "<group>"; };
+		D20000000000000000000204 /* PurchaseUnlockRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseUnlockRegressionTests.swift; sourceTree = "<group>"; };
+		C10000000000000000000201 /* CalendarGestureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarGestureUITests.swift; sourceTree = "<group>"; };
+		C10000000000000000000202 /* ShutterMapUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShutterMapUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000208 /* MapCoordinateRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapCoordinateRegressionTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000209 /* LocationAccuracyRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationAccuracyRegressionTests.swift; sourceTree = "<group>"; };
+		E50000000000000000000201 /* GeographicCoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeographicCoordinateConverter.swift; sourceTree = "<group>"; };
+		E50000000000000000000202 /* GPXCoordinateImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXCoordinateImportView.swift; sourceTree = "<group>"; };
+		E50000000000000000000203 /* GPSCoordinateUITestFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPSCoordinateUITestFixture.swift; sourceTree = "<group>"; };
+		E50000000000000000000204 /* GPXCoordinateImportUITestFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXCoordinateImportUITestFixture.swift; sourceTree = "<group>"; };
+		E50000000000000000000205 /* CoordinateConversionRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateConversionRegressionTests.swift; sourceTree = "<group>"; };
+		E50000000000000000000206 /* CoordinateImportIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateImportIntegrationTests.swift; sourceTree = "<group>"; };
+		E50000000000000000000207 /* GPSCoordinateUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPSCoordinateUITests.swift; sourceTree = "<group>"; };
+		E50000000000000000000208 /* GPXCoordinateImportUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXCoordinateImportUITests.swift; sourceTree = "<group>"; };
+		E50000000000000000000209 /* ThirdPartyNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ThirdPartyNotices.txt; sourceTree = "<group>"; };
+		E60000000000000000000201 /* MapDisplayCoordinatePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapDisplayCoordinatePolicy.swift; sourceTree = "<group>"; };
+		E60000000000000000000202 /* MapDisplayRegions.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = MapDisplayRegions.json; sourceTree = "<group>"; };
+		B1000000000000000000021A /* ShutterMap-Review-Sample-Video.mov */ = {isa = PBXFileReference; lastKnownFileType = video.quicktime; name = "ShutterMap-Review-Sample-Video.mov"; path = "Samples/Review/ShutterMap-Review-Sample-Video.mov"; sourceTree = SOURCE_ROOT; };
+		F71200000000000000000201 /* LocationCloudSchema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationCloudSchema.swift; sourceTree = "<group>"; };
+		F81200000000000000000201 /* AppIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIdentity.swift; sourceTree = "<group>"; };
+		F81200000000000000000202 /* ShutterMap.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ShutterMap.xcconfig; sourceTree = "<group>"; };
+		F81200000000000000000203 /* LocalSigning.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = LocalSigning.xcconfig.example; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C10000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000008 /* ShutterMap */,
+				A10000000000000000000009 /* Config */,
+				B10000000000000000000008 /* ShutterMapTests */,
+				C10000000000000000000008 /* ShutterMapUITests */,
+				A10000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000214 /* ShutterMap.app */,
+				B10000000000000000000202 /* ShutterMapTests.xctest */,
+				C10000000000000000000202 /* ShutterMapUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000008 /* ShutterMap */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000000A /* App */,
+				A1000000000000000000000B /* Models */,
+				A1000000000000000000000C /* Services */,
+				A1000000000000000000000D /* Views */,
+				A1000000000000000000000E /* Resources */,
+			);
+			path = ShutterMap;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000009 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				F81200000000000000000202 /* ShutterMap.xcconfig */,
+				F81200000000000000000203 /* LocalSigning.xcconfig.example */,
+				A10000000000000000000212 /* Info.plist */,
+				A10000000000000000000213 /* ShutterMap.entitlements */,
+				A10000000000000000000218 /* ShutterMap-macOS.entitlements */,
+				A1000000000000000000021D /* ShutterMap.storekit */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000000A /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000201 /* ShutterMapApp.swift */,
+				A10000000000000000000202 /* AppDelegate.swift */,
+				A10000000000000000000203 /* BackgroundScheduler.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000000B /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				F81200000000000000000201 /* AppIdentity.swift */,
+				A10000000000000000000223 /* AppLocalization.swift */,
+				A10000000000000000000204 /* LocationPoint.swift */,
+				A10000000000000000000205 /* AppSettings.swift */,
+				A10000000000000000000216 /* DailyGPXPlan.swift */,
+				A1000000000000000000021A /* PurchaseAccess.swift */,
+				A10000000000000000000229 /* TrackMonthContext.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000000C /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				E50000000000000000000201 /* GeographicCoordinateConverter.swift */,
+				E60000000000000000000201 /* MapDisplayCoordinatePolicy.swift */,
+				A10000000000000000000221 /* LocationPointDatabase.swift */,
+				A10000000000000000000206 /* TrackStore.swift */,
+				A10000000000000000000207 /* LocationRecorder.swift */,
+				A10000000000000000000208 /* CloudSyncService.swift */,
+				F71200000000000000000201 /* LocationCloudSchema.swift */,
+				A10000000000000000000222 /* MetadataCloudSyncService.swift */,
+				A10000000000000000000209 /* GPXExporter.swift */,
+				A10000000000000000000215 /* GPXImporter.swift */,
+				A1000000000000000000020A /* PhotoMetadataService.swift */,
+				A1F012000000000000000201 /* PhotoLibraryAssetReplacement.swift */,
+				A10000000000000000000217 /* DailyGPXExportService.swift */,
+				A1000000000000000000021B /* PurchaseManager.swift */,
+				D20000000000000000000202 /* StoreKitPurchaseSnapshot.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000000D /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				E50000000000000000000204 /* GPXCoordinateImportUITestFixture.swift */,
+				E50000000000000000000203 /* GPSCoordinateUITestFixture.swift */,
+				E50000000000000000000202 /* GPXCoordinateImportView.swift */,
+				A1000000000000000000020B /* RootView.swift */,
+				A1000000000000000000020C /* DashboardView.swift */,
+				A1000000000000000000020D /* TracksView.swift */,
+				A1000000000000000000020E /* PhotoTaggerView.swift */,
+				A1000000000000000000020F /* SettingsView.swift */,
+				A1000000000000000000021C /* PurchaseOfferView.swift */,
+				A1000000000000000000022A /* ProductIntroductionView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000000E /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				E50000000000000000000209 /* ThirdPartyNotices.txt */,
+				E60000000000000000000202 /* MapDisplayRegions.json */,
+				A10000000000000000000219 /* ShutterMap.icon */,
+				A10000000000000000000210 /* Assets.xcassets */,
+				A10000000000000000000211 /* PrivacyInfo.xcprivacy */,
+				A10000000000000000000220 /* InfoPlist.strings (iOS) */,
+				A1000000000000000000022D /* InfoPlist.strings (macOS) */,
+				A10000000000000000000224 /* Localizable.strings */,
+				A10000000000000000000228 /* Localizable.stringsdict */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		B10000000000000000000008 /* ShutterMapTests */ = {
+			isa = PBXGroup;
+			children = (
+				B1000000000000000000021A /* ShutterMap-Review-Sample-Video.mov */,
+				E50000000000000000000206 /* CoordinateImportIntegrationTests.swift */,
+				E50000000000000000000205 /* CoordinateConversionRegressionTests.swift */,
+				B10000000000000000000201 /* CoreRegressionTests.swift */,
+				B10000000000000000000203 /* PlatformResourceRegressionTests.swift */,
+				B10000000000000000000204 /* MapAppearanceRegressionTests.swift */,
+				B10000000000000000000205 /* GPXAuditRegressionTests.swift */,
+				B10000000000000000000206 /* MediaAuditRegressionTests.swift */,
+				B10000000000000000000217 /* CaptureTimeZoneRegressionTests.swift */,
+				B10000000000000000000218 /* TIFFMetadataSafetyRegressionTests.swift */,
+				B10000000000000000000219 /* RAWPhotoLibraryRegressionTests.swift */,
+				B10000000000000000000207 /* PurchaseAuditRegressionTests.swift */,
+				B10000000000000000000209 /* LocationAccuracyRegressionTests.swift */,
+				B10000000000000000000208 /* MapCoordinateRegressionTests.swift */,
+				D20000000000000000000204 /* PurchaseUnlockRegressionTests.swift */,
+			);
+			path = ShutterMapTests;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000008 /* ShutterMapUITests */ = {
+			isa = PBXGroup;
+			children = (
+				E50000000000000000000208 /* GPXCoordinateImportUITests.swift */,
+				E50000000000000000000207 /* GPSCoordinateUITests.swift */,
+				C10000000000000000000201 /* CalendarGestureUITests.swift */,
+			);
+			path = ShutterMapUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000004 /* ShutterMap */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000025 /* Build configuration list for PBXNativeTarget "ShutterMap" */;
+			buildPhases = (
+				A10000000000000000000005 /* Sources */,
+				A10000000000000000000007 /* Frameworks */,
+				A10000000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShutterMap;
+			productName = ShutterMap;
+			productReference = A10000000000000000000214 /* ShutterMap.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B10000000000000000000004 /* ShutterMapTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B10000000000000000000025 /* Build configuration list for PBXNativeTarget "ShutterMapTests" */;
+			buildPhases = (
+				B10000000000000000000005 /* Sources */,
+				B10000000000000000000007 /* Frameworks */,
+				B10000000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B10000000000000000000302 /* PBXTargetDependency */,
+			);
+			name = ShutterMapTests;
+			productName = ShutterMapTests;
+			productReference = B10000000000000000000202 /* ShutterMapTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		C10000000000000000000004 /* ShutterMapUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C10000000000000000000025 /* Build configuration list for PBXNativeTarget "ShutterMapUITests" */;
+			buildPhases = (
+				C10000000000000000000005 /* Sources */,
+				C10000000000000000000007 /* Frameworks */,
+				C10000000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C10000000000000000000302 /* PBXTargetDependency */,
+			);
+			name = ShutterMapUITests;
+			productName = ShutterMapUITests;
+			productReference = C10000000000000000000202 /* ShutterMapUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					A10000000000000000000004 = {
+						CreatedOnToolsVersion = 26.0;
+						SystemCapabilities = {
+							com.apple.Push = {
+								enabled = 1;
+							};
+						};
+					};
+					B10000000000000000000004 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = A10000000000000000000004;
+					};
+					C10000000000000000000004 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = A10000000000000000000004;
+					};
+				};
+			};
+			buildConfigurationList = A10000000000000000000022 /* Build configuration list for PBXProject "ShutterMap" */;
+			preferredProjectObjectVersion = 77;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = A10000000000000000000002;
+			productRefGroup = A10000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000004 /* ShutterMap */,
+				B10000000000000000000004 /* ShutterMapTests */,
+				C10000000000000000000004 /* ShutterMapUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A10000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E50000000000000000000109 /* ThirdPartyNotices.txt in Resources */,
+				E60000000000000000000102 /* MapDisplayRegions.json in Resources */,
+				A10000000000000000000110 /* Assets.xcassets in Resources */,
+				A10000000000000000000115 /* ShutterMap.icon in Resources */,
+				A10000000000000000000111 /* PrivacyInfo.xcprivacy in Resources */,
+				A10000000000000000000119 /* InfoPlist.strings (iOS) in Resources */,
+				A10000000000000000000121 /* InfoPlist.strings (macOS) in Resources */,
+				A1000000000000000000011D /* Localizable.strings in Resources */,
+				A1000000000000000000011E /* Localizable.stringsdict in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1000000000000000000011A /* ShutterMap-Review-Sample-Video.mov in Resources */,
+				B10000000000000000000102 /* ShutterMap.storekit in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C10000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E50000000000000000000104 /* GPXCoordinateImportUITestFixture.swift in Sources */,
+				E50000000000000000000103 /* GPSCoordinateUITestFixture.swift in Sources */,
+				E50000000000000000000102 /* GPXCoordinateImportView.swift in Sources */,
+				E50000000000000000000101 /* GeographicCoordinateConverter.swift in Sources */,
+				E60000000000000000000101 /* MapDisplayCoordinatePolicy.swift in Sources */,
+				A10000000000000000000101 /* ShutterMapApp.swift in Sources */,
+				A10000000000000000000102 /* AppDelegate.swift in Sources */,
+				A10000000000000000000103 /* BackgroundScheduler.swift in Sources */,
+				F81200000000000000000101 /* AppIdentity.swift in Sources */,
+				A10000000000000000000104 /* LocationPoint.swift in Sources */,
+				A10000000000000000000105 /* AppSettings.swift in Sources */,
+				A10000000000000000000106 /* TrackStore.swift in Sources */,
+				A10000000000000000000107 /* LocationRecorder.swift in Sources */,
+				A10000000000000000000108 /* CloudSyncService.swift in Sources */,
+				F71200000000000000000101 /* LocationCloudSchema.swift in Sources */,
+				A10000000000000000000109 /* GPXExporter.swift in Sources */,
+				A1000000000000000000010A /* PhotoMetadataService.swift in Sources */,
+				A1F012000000000000000101 /* PhotoLibraryAssetReplacement.swift in Sources */,
+				A1000000000000000000010B /* RootView.swift in Sources */,
+				A1000000000000000000010C /* DashboardView.swift in Sources */,
+				A1000000000000000000010D /* TracksView.swift in Sources */,
+				A1000000000000000000010E /* PhotoTaggerView.swift in Sources */,
+				A1000000000000000000010F /* SettingsView.swift in Sources */,
+				A10000000000000000000112 /* GPXImporter.swift in Sources */,
+			A10000000000000000000113 /* DailyGPXPlan.swift in Sources */,
+			A10000000000000000000114 /* DailyGPXExportService.swift in Sources */,
+			A1000000000000000000011F /* TrackMonthContext.swift in Sources */,
+			A10000000000000000000116 /* PurchaseAccess.swift in Sources */,
+				A10000000000000000000117 /* PurchaseManager.swift in Sources */,
+				D20000000000000000000102 /* StoreKitPurchaseSnapshot.swift in Sources */,
+				A10000000000000000000118 /* PurchaseOfferView.swift in Sources */,
+				A10000000000000000000120 /* ProductIntroductionView.swift in Sources */,
+				A1000000000000000000011A /* LocationPointDatabase.swift in Sources */,
+				A1000000000000000000011B /* MetadataCloudSyncService.swift in Sources */,
+				A1000000000000000000011C /* AppLocalization.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E50000000000000000000106 /* CoordinateImportIntegrationTests.swift in Sources */,
+				E50000000000000000000105 /* CoordinateConversionRegressionTests.swift in Sources */,
+				B10000000000000000000101 /* CoreRegressionTests.swift in Sources */,
+				B10000000000000000000103 /* PlatformResourceRegressionTests.swift in Sources */,
+				B10000000000000000000104 /* MapAppearanceRegressionTests.swift in Sources */,
+				B10000000000000000000105 /* GPXAuditRegressionTests.swift in Sources */,
+				B10000000000000000000106 /* MediaAuditRegressionTests.swift in Sources */,
+				B10000000000000000000117 /* CaptureTimeZoneRegressionTests.swift in Sources */,
+				B10000000000000000000118 /* TIFFMetadataSafetyRegressionTests.swift in Sources */,
+				B10000000000000000000119 /* RAWPhotoLibraryRegressionTests.swift in Sources */,
+				B10000000000000000000107 /* PurchaseAuditRegressionTests.swift in Sources */,
+				B10000000000000000000109 /* LocationAccuracyRegressionTests.swift in Sources */,
+				B10000000000000000000108 /* MapCoordinateRegressionTests.swift in Sources */,
+				D20000000000000000000104 /* PurchaseUnlockRegressionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C10000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E50000000000000000000108 /* GPXCoordinateImportUITests.swift in Sources */,
+				E50000000000000000000107 /* GPSCoordinateUITests.swift in Sources */,
+				C10000000000000000000101 /* CalendarGestureUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B10000000000000000000302 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000004 /* ShutterMap */;
+			targetProxy = B10000000000000000000301 /* PBXContainerItemProxy */;
+		};
+		C10000000000000000000302 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000004 /* ShutterMap */;
+			targetProxy = C10000000000000000000301 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		A10000000000000000000220 /* InfoPlist.strings (iOS) */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A1000000000000000000021E /* en */,
+				A1000000000000000000021F /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000022D /* InfoPlist.strings (macOS) */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A1000000000000000000022B /* en */,
+				A1000000000000000000022C /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000224 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A10000000000000000000225 /* en */,
+				A10000000000000000000226 /* zh-Hans */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000228 /* Localizable.stringsdict */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A10000000000000000000227 /* en */,
+			);
+			name = Localizable.stringsdict;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000000020 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F81200000000000000000202 /* ShutterMap.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 190;
+				MARKETING_VERSION = 1.2.37;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(SHUTTERMAP_SWIFT_FLAGS_$(SHUTTERMAP_CHANNEL))";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A10000000000000000000021 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F81200000000000000000202 /* ShutterMap.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 190;
+				MARKETING_VERSION = 1.2.37;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = YES;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEPLOYMENT_POSTPROCESSING = YES;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_TESTABILITY = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				STRIP_INSTALLED_PRODUCT = YES;
+				STRIP_STYLE = all;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(SHUTTERMAP_SWIFT_FLAGS_$(SHUTTERMAP_CHANNEL))";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A10000000000000000000023 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = ShutterMap;
+				AUTOMATION_APPLE_EVENTS = NO;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/ShutterMap.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Config/ShutterMap.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Config/ShutterMap-macOS.entitlements";
+				APS_ENVIRONMENT = development;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PHOTO_LIBRARY = YES;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = NO;
+				ICLOUD_CONTAINER_ENVIRONMENT = Development;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;
+				RUNTIME_EXCEPTION_ALLOW_JIT = NO;
+				RUNTIME_EXCEPTION_ALLOW_UNSIGNED_EXECUTABLE_MEMORY = NO;
+				RUNTIME_EXCEPTION_DEBUGGING_TOOL = NO;
+				RUNTIME_EXCEPTION_DISABLE_EXECUTABLE_PAGE_PROTECTION = NO;
+				RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A10000000000000000000024 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = ShutterMap;
+				AUTOMATION_APPLE_EVENTS = NO;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/ShutterMap.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Config/ShutterMap.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Config/ShutterMap-macOS.entitlements";
+				APS_ENVIRONMENT = production;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PHOTO_LIBRARY = YES;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = NO;
+				ICLOUD_CONTAINER_ENVIRONMENT = Production;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;
+				RUNTIME_EXCEPTION_ALLOW_JIT = NO;
+				RUNTIME_EXCEPTION_ALLOW_UNSIGNED_EXECUTABLE_MEMORY = NO;
+				RUNTIME_EXCEPTION_DEBUGGING_TOOL = NO;
+				RUNTIME_EXCEPTION_DISABLE_EXECUTABLE_PAGE_PROTECTION = NO;
+				RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B10000000000000000000023 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SHUTTERMAP_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ShutterMap.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ShutterMap";
+			};
+			name = Debug;
+		};
+		B10000000000000000000024 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SHUTTERMAP_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ShutterMap.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ShutterMap";
+			};
+			name = Release;
+		};
+		C10000000000000000000023 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SHUTTERMAP_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ShutterMap;
+			};
+			name = Debug;
+		};
+		C10000000000000000000024 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SHUTTERMAP_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ShutterMap;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000000022 /* Build configuration list for PBXProject "ShutterMap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000020 /* Debug */,
+				A10000000000000000000021 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000025 /* Build configuration list for PBXNativeTarget "ShutterMap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000023 /* Debug */,
+				A10000000000000000000024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B10000000000000000000025 /* Build configuration list for PBXNativeTarget "ShutterMapTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B10000000000000000000023 /* Debug */,
+				B10000000000000000000024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C10000000000000000000025 /* Build configuration list for PBXNativeTarget "ShutterMapUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10000000000000000000023 /* Debug */,
+				C10000000000000000000024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A10000000000000000000001 /* Project object */;
+}

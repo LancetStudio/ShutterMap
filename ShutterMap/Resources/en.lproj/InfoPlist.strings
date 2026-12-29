@@ -1,0 +1,8 @@
+"CFBundleDisplayName" = "ShutterMap";
+"CFBundleName" = "ShutterMap";
+"GPX 轨迹" = "GPX Track";
+"NSHumanReadableCopyright" = "© 2026 Lancet Studio";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Scheduled Location maintains approximate background location and briefly requests an accurate fix at each interval. All-Day Low Power records significant movement, arrivals, and departures, then timestamps the last location after the stationary interval. Continuous Recording uses high-accuracy location for the selected duration.";
+"NSLocationWhenInUseUsageDescription" = "ShutterMap uses your location to save GPX points and match photos, videos, and RAW files. With background location permission, Scheduled Location maintains approximate background location and attempts an accurate fix at each interval. Continuous Recording uses high-accuracy location for the selected duration.";
+"NSPhotoLibraryAddUsageDescription" = "Save photo and video copies with location information to Photos.";
+"NSPhotoLibraryUsageDescription" = "Select photos and videos from Photos, update supported media or library locations using the chosen output, and remove locations from selected photos.";

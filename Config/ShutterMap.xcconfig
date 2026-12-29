@@ -1,0 +1,35 @@
+// Shared build settings for ShutterMap (public GPL-3.0 repository defaults).
+// Override signing and App Store identifiers locally by creating
+// Config/LocalSigning.xcconfig (gitignored).
+
+SHUTTERMAP_CHANNEL = github
+
+// Public open-source GPL-3.0 defaults (no StoreKit paywall, no personal Team ID).
+SHUTTERMAP_BUNDLE_ID_github = org.shuttermap.ShutterMap
+SHUTTERMAP_TEAM_github =
+SHUTTERMAP_CODE_SIGN_STYLE_github = Manual
+SHUTTERMAP_CODE_SIGN_IDENTITY_github = -
+SHUTTERMAP_STORAGE_FOLDER_github = ShutterMapStore
+SHUTTERMAP_VIDEO_METADATA_PREFIX_github = org.shuttermap.
+SHUTTERMAP_SWIFT_FLAGS_github =
+SHUTTERMAP_INFOPLIST_IOS_github = Config/Info.plist
+SHUTTERMAP_INFOPLIST_MAC_github = Config/Info-macOS.plist
+
+// App Store channel flags (signing and bundle IDs provided by gitignored LocalSigning.xcconfig).
+SHUTTERMAP_SWIFT_FLAGS_appstore = SHUTTERMAP_APPSTORE
+SHUTTERMAP_INFOPLIST_IOS_appstore = Config/Info.plist
+SHUTTERMAP_INFOPLIST_MAC_appstore = Config/Info-macOS.plist
+
+#include? "LocalSigning.xcconfig"
+
+SHUTTERMAP_BUNDLE_ID = $(SHUTTERMAP_BUNDLE_ID_$(SHUTTERMAP_CHANNEL))
+SHUTTERMAP_STORAGE_FOLDER = $(SHUTTERMAP_STORAGE_FOLDER_$(SHUTTERMAP_CHANNEL))
+SHUTTERMAP_VIDEO_METADATA_PREFIX = $(SHUTTERMAP_VIDEO_METADATA_PREFIX_$(SHUTTERMAP_CHANNEL))
+SHUTTERMAP_ICLOUD_CONTAINER = iCloud.$(SHUTTERMAP_BUNDLE_ID)
+
+PRODUCT_BUNDLE_IDENTIFIER = $(SHUTTERMAP_BUNDLE_ID)
+DEVELOPMENT_TEAM = $(SHUTTERMAP_TEAM_$(SHUTTERMAP_CHANNEL))
+CODE_SIGN_STYLE = $(SHUTTERMAP_CODE_SIGN_STYLE_$(SHUTTERMAP_CHANNEL))
+CODE_SIGN_IDENTITY = $(SHUTTERMAP_CODE_SIGN_IDENTITY_$(SHUTTERMAP_CHANNEL))
+INFOPLIST_FILE = $(SHUTTERMAP_INFOPLIST_IOS_$(SHUTTERMAP_CHANNEL))
+INFOPLIST_FILE[sdk=macosx*] = $(SHUTTERMAP_INFOPLIST_MAC_$(SHUTTERMAP_CHANNEL))

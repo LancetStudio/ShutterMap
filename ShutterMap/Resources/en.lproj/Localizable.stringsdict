@@ -1,0 +1,407 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>共 %lld 个项目</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@ total</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld item</string>
+            <key>other</key><string>%lld items</string>
+        </dict>
+    </dict>
+    <key>%@，%lld 个项目</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%@: %#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld item</string>
+            <key>other</key><string>%lld items</string>
+        </dict>
+    </dict>
+    <key>%lld 个项目：%@。%@</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@: %@. %@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld item</string>
+            <key>other</key><string>%lld items</string>
+        </dict>
+    </dict>
+    <key>%lld 个 RAW</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld RAW file</string>
+            <key>other</key><string>%lld RAW files</string>
+        </dict>
+    </dict>
+    <key>处理已停止；已完成的 %lld 个更新仍然有效。</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>Processing stopped. %lld completed update remains in effect.</string>
+            <key>other</key><string>Processing stopped. %lld completed updates remain in effect.</string>
+        </dict>
+    </dict>
+    <key>%@，%lld 个地点</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%@, %#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld location</string>
+            <key>other</key><string>%lld locations</string>
+        </dict>
+    </dict>
+    <key>已载入 %lld/%lld 个项目。</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>Loaded %lld of %#@total@</string>
+        <key>total</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld item.</string>
+            <key>other</key><string>%lld items.</string>
+        </dict>
+    </dict>
+    <key>剩余 %lld 小时 %lld 分钟</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@hours@ %#@minutes@ Remaining</string>
+        <key>hours</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld Hour</string>
+            <key>other</key><string>%lld Hours</string>
+        </dict>
+        <key>minutes</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld Minute</string>
+            <key>other</key><string>%lld Minutes</string>
+        </dict>
+    </dict>
+    <key>另有 %lld 个文件</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld more file</string>
+            <key>other</key><string>%lld more files</string>
+        </dict>
+    </dict>
+    <key>文件 %lld · Apple 照片 %lld</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@files@ · %#@photos@</string>
+        <key>files</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld File</string>
+            <key>other</key><string>%lld Files</string>
+        </dict>
+        <key>photos</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld Photos Item</string>
+            <key>other</key><string>%lld Photos Items</string>
+        </dict>
+    </dict>
+    <key>地点数据库仍被其他任务使用（连接数 %lld）</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>The location database is still in use by another task (%#@count@).</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld connection</string>
+            <key>other</key><string>%lld connections</string>
+        </dict>
+    </dict>
+    <key>%lld 个地点</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld Location</string>
+            <key>other</key><string>%lld Locations</string>
+        </dict>
+    </dict>
+    <key>%lld 个地点 · %@</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@ · %@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld Location</string>
+            <key>other</key><string>%lld Locations</string>
+        </dict>
+    </dict>
+    <key>%lld 天</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld Day</string>
+            <key>other</key><string>%lld Days</string>
+        </dict>
+    </dict>
+    <key>%lld 小时</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld Hour</string>
+            <key>other</key><string>%lld Hours</string>
+        </dict>
+    </dict>
+    <key>%lld 张照片</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld photo</string>
+            <key>other</key><string>%lld photos</string>
+        </dict>
+    </dict>
+    <key>删除 %lld 个 GPX 文件</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>Delete %#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld GPX File</string>
+            <key>other</key><string>%lld GPX Files</string>
+        </dict>
+    </dict>
+    <key>%lld 个视频</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld video</string>
+            <key>other</key><string>%lld videos</string>
+        </dict>
+    </dict>
+    <key>前后 %lld 小时</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>±%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld Hour</string>
+            <key>other</key><string>%lld Hours</string>
+        </dict>
+    </dict>
+    <key>剩余 %lld 小时</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@ remaining</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld hour</string>
+            <key>other</key><string>%lld hours</string>
+        </dict>
+    </dict>
+    <key>剩余 %lld 分钟</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@ remaining</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld minute</string>
+            <key>other</key><string>%lld minutes</string>
+        </dict>
+    </dict>
+    <key>试用剩余 %lld 天</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@ remaining in trial</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld day</string>
+            <key>other</key><string>%lld days</string>
+        </dict>
+    </dict>
+    <key>已导入 %lld 个地点，可到“匹配”处理。</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>Imported %lld location. Open Match to use the imported location.</string>
+            <key>other</key><string>Imported %lld locations. Open Match to use the imported locations.</string>
+        </dict>
+    </dict>
+    <key>已导入 %lld 个地点，可直接匹配照片、视频与 RAW。</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>Imported %lld location. You can now match photos, videos, and RAW files.</string>
+            <key>other</key><string>Imported %lld locations. You can now match photos, videos, and RAW files.</string>
+        </dict>
+    </dict>
+    <key>已导入 %lld 个地点。现在可以在轨迹中查看，也可以在设置中按日、周、月或单个文件重新整理 GPX。</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>Imported %lld location. View the imported location in Tracks, or use Settings to organize GPX by day, week, month, or in a single file.</string>
+            <key>other</key><string>Imported %lld locations. View the imported locations in Tracks, or use Settings to organize GPX by day, week, month, or in a single file.</string>
+        </dict>
+    </dict>
+    <key>已删除其他分组的 %lld 个 GPX 文件。应用内地点和当前分组的文件均已保留。</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>Deleted %#@count@ Locations in ShutterMap and files in the current grouping were kept.</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld GPX file from another grouping.</string>
+            <key>other</key><string>%lld GPX files from other groupings.</string>
+        </dict>
+    </dict>
+	<key>剩余 %lld 秒</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@seconds@ remaining</string>
+		<key>seconds</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld second</string>
+			<key>other</key>
+			<string>%lld seconds</string>
+		</dict>
+	</dict>
+	<key>处理已停止；已完成的 %lld 个输出或更新仍然有效。</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Processing stopped. The %lld completed export or update is retained.</string>
+			<key>other</key>
+			<string>Processing stopped. The %lld completed exports or updates are retained.</string>
+		</dict>
+	</dict>
+	<key>已处理 %lld 项，未处理 %lld 项</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Processed %#@processed@; could not process %#@unprocessed@</string>
+		<key>processed</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld items</string>
+		</dict>
+		<key>unprocessed</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld items</string>
+		</dict>
+	</dict>
+	<key>停在：%@（已读取 %lld 页）</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Last step: %@ (%#@pages@ read)</string>
+		<key>pages</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld page</string>
+			<key>other</key>
+			<string>%lld pages</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

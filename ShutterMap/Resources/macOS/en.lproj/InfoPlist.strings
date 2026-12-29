@@ -1,0 +1,6 @@
+"CFBundleDisplayName" = "ShutterMap";
+"CFBundleName" = "ShutterMap";
+"GPX 轨迹" = "GPX Track";
+"NSHumanReadableCopyright" = "© 2026 Lancet Studio";
+"NSPhotoLibraryAddUsageDescription" = "Save photo and video copies with location information to Photos.";
+"NSPhotoLibraryUsageDescription" = "Select photos and videos from Photos, update supported media or library locations using the chosen output, and remove locations from selected photos.";

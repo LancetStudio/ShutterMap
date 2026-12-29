@@ -1,0 +1,17 @@
+// Copy this file to Config/LocalSigning.xcconfig (gitignored) to configure
+// local Apple Development / App Store signing without editing tracked files.
+//
+// Build the App Store channel locally by passing `SHUTTERMAP_CHANNEL=appstore`
+// to xcodebuild (or uncommenting SHUTTERMAP_CHANNEL = appstore below).
+
+// SHUTTERMAP_CHANNEL = appstore
+SHUTTERMAP_BUNDLE_ID_appstore = com.yourcompany.shuttermap
+SHUTTERMAP_TEAM_appstore = YOUR_TEAM_ID
+SHUTTERMAP_CODE_SIGN_STYLE_appstore = Automatic
+SHUTTERMAP_CODE_SIGN_IDENTITY_appstore = Apple Development
+SHUTTERMAP_STORAGE_FOLDER_appstore = ShutterMapStore
+SHUTTERMAP_VIDEO_METADATA_PREFIX_appstore = com.yourcompany.shuttermap.
+// Optional channel-specific Info.plist copies (gitignored under Config/Local/)
+// when NSUbiquitousContainers needs a custom iCloud.<bundle-id> dictionary key:
+// SHUTTERMAP_INFOPLIST_IOS_appstore = Config/Local/Info-AppStore.plist
+// SHUTTERMAP_INFOPLIST_MAC_appstore = Config/Local/Info-macOS-AppStore.plist

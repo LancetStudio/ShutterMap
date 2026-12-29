@@ -1,0 +1,8 @@
+"CFBundleDisplayName" = "ShutterMap";
+"CFBundleName" = "ShutterMap";
+"GPX 轨迹" = "GPX 轨迹";
+"NSHumanReadableCopyright" = "© 2026 Lancet Studio";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "“定时定位”以概略位置维持后台定位，到达间隔时短暂获取精确位置；“全天候低功耗”在明显移动、到达或离开时记录位置，静止达到设定间隔时沿用上次地点补记时间；“连续记录”会在所选时长内持续高精度定位。";
+"NSLocationWhenInUseUsageDescription" = "ShutterMap 使用位置保存 GPX 记录点并匹配照片、视频与 RAW。“定时定位”在获准后台定位后，以概略位置维持后台定位，并按间隔尝试获取精确位置；“连续记录”在所选时长内持续高精度定位。";
+"NSPhotoLibraryAddUsageDescription" = "将带有地点信息的照片和视频副本存入“照片”。";
+"NSPhotoLibraryUsageDescription" = "从“照片”选择照片与视频，按所选输出方式更新媒体内容或图库位置，也可清除所选照片的图库位置。";

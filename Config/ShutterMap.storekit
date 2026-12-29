@@ -1,0 +1,46 @@
+{
+  "identifier" : "E3A2CE02-43BC-4701-83F7-8AB4C49589EC",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : true,
+      "internalID" : "43135492-27DC-4516-B74C-A2F681818BAB",
+      "localizations" : [
+        {
+          "description" : "一次购买，在 iPhone、iPad 和 Mac 上永久解锁 ShutterMap 完整功能。",
+          "displayName" : "ShutterMap 永久版",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "One purchase permanently unlocks every ShutterMap feature on iPhone, iPad, and Mac.",
+          "displayName" : "ShutterMap Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "org.shuttermap.ShutterMap.lifetime",
+      "referenceName" : "ShutterMap Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "1234567890",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 0,
+    "_locale" : "zh_CN",
+    "_storefront" : "CHN",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}
