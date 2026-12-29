@@ -2186,7 +2186,7 @@ final class DailyGPXExportService: ObservableObject {
                 let coveredDays = Set(daysByFilename[filename] ?? [])
                 guard let day = coveredDays.max() else { return nil }
                 let points = coveredDays.sorted().flatMap {
-                    points(onDayContaining: $0, through: now)
+                    self.points(onDayContaining: $0, through: now)
                 }
                 guard !points.isEmpty
                     || !coveredDays.isDisjoint(with: duePendingDays) else {
@@ -2983,7 +2983,7 @@ final class DailyGPXExportService: ObservableObject {
                     let coveredDays = Set(daysByFilename[filename] ?? [])
                     guard let day = coveredDays.max() else { continue }
                     let points = coveredDays.sorted().flatMap {
-                        points(onDayContaining: $0, through: now)
+                        self.points(onDayContaining: $0, through: now)
                     }
                     guard !points.isEmpty else { continue }
                     let destination = try destination(for: day)
@@ -3011,7 +3011,7 @@ final class DailyGPXExportService: ObservableObject {
             let coveredDays = Set(daysByFilename[filename] ?? [])
             guard let day = coveredDays.max() else { continue }
             let points = coveredDays.sorted().flatMap {
-                points(onDayContaining: $0, through: now)
+                self.points(onDayContaining: $0, through: now)
             }
             if points.isEmpty
                 && coveredDays.isDisjoint(with: pendingDays(through: now)) {
