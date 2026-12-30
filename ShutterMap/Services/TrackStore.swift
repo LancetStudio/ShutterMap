@@ -463,6 +463,31 @@ final class TrackStore: ObservableObject {
                     )
                 }
             }
+        } else if savedScope == nil,
+                  !Self.hasAnyEstablishedCloudAccountStore(in: storageBaseURL) {
+            // Brand-new installation that has never bound to any iCloud account
+            // (including unsigned GitHub builds or offline first launch).
+            // Reuse a single pre-account staging database so imported GPX files
+            // and recorded points survive restarts without risking cross-account
+            // mixing once an account is bound.
+            let initialURL = storageBaseURL.appendingPathComponent(
+                Self.initialUnboundStagingFilename
+            )
+            fileURL = initialURL
+            if FileManager.default.fileExists(atPath: initialURL.path) {
+                do {
+                    points = try readPoints(from: initialURL)
+                } catch {
+                    points = []
+                    persistenceIsBlocked = true
+                    persistenceError = L10n.format(
+                        "读取本地轨迹失败，原文件已保留：%@",
+                        error.localizedDescription
+                    )
+                }
+            } else {
+                points = []
+            }
         } else {
             // Never trust the previous process's account at launch. Until
             // CloudKit resolves the current identity, all new locations go into
@@ -3114,6 +3139,14 @@ final class TrackStore: ObservableObject {
             // Legacy JSON may contain more than one payload for a UUID. Keep
             // each exact former payload without assuming identifier uniqueness.
             let previousByID = Dictionary(grouping: previousPoints, by: \.id)
+            let normalizedIDs = Set(normalized.map(\.id))
+            let displacedLocalPoints = previousPoints.filter { !normalizedIDs.contains($0.id) }
+            if !displacedLocalPoints.isEmpty {
+                // Preserve independent local-only history as a recoverable GPX
+                // snapshot before replacing locations-local.sqlite so switching
+                // from a cloud account to Local Only never silently destroys it.
+                try archiveDisplacedLocalOnlyBackup(previousPoints: previousPoints)
+            }
             for current in normalized where current.canBeWrittenToGPX {
                 let currentPayload = GPXExporter.semanticPointPayloads([current])
                 for previous in previousByID[current.id] ?? [] {
@@ -3195,6 +3228,7 @@ final class TrackStore: ObservableObject {
             storageModeCommitIsDurable = defaults.synchronize()
         }
 
+        let previousFileURL = fileURL
         storageMode = newMode
         currentDatabase = nil
         fileURL = destination
@@ -3203,6 +3237,10 @@ final class TrackStore: ObservableObject {
         persistenceIsBlocked = false
         if newMode == .localOnly {
             activeCloudAccountScope = nil
+            if previousFileURL.lastPathComponent == Self.initialUnboundStagingFilename,
+               previousFileURL.standardizedFileURL != destination.standardizedFileURL {
+                try? removeStorage(at: previousFileURL)
+            }
         }
         if !newMode.retainsLocalCopy {
             removeAbandonedMigrationReplicas(for: nil)
@@ -3222,6 +3260,49 @@ final class TrackStore: ObservableObject {
 
     private func scopedFileURL(for scope: String) -> URL {
         baseURL.appendingPathComponent("locations-\(scope).sqlite")
+    }
+
+    private static let initialUnboundStagingFilename = "locations-staging-initial.sqlite"
+
+    private static func hasAnyEstablishedCloudAccountStore(in directory: URL) -> Bool {
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else {
+            return true
+        }
+        for entry in entries {
+            let name = entry.lastPathComponent
+            if name == "locations.json" { return true }
+            let stem = entry.deletingPathExtension().lastPathComponent
+            if stem.hasPrefix("locations-staging-") {
+                if stagingAccountScopeHint(from: entry) != nil { return true }
+                if stem.hasPrefix("locations-staging-unbound-") { return true }
+            } else if stem.hasPrefix("locations-"),
+                      stem != "locations-local",
+                      isValidAccountScope(String(stem.dropFirst("locations-".count))) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func archiveDisplacedLocalOnlyBackup(previousPoints: [LocationPoint]) throws {
+        let backupsDir = baseURL.appendingPathComponent("LocalHistoryBackups", isDirectory: true)
+        try FileManager.default.createDirectory(at: backupsDir, withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter().string(from: Date())
+            .replacingOccurrences(of: ":", with: "-")
+        let shortID = String(UUID().uuidString.prefix(8)).lowercased()
+        let backupURL = backupsDir.appendingPathComponent(
+            "locations-local-backup-\(stamp)-\(shortID).gpx"
+        )
+        let gpx = GPXExporter.string(
+            points: previousPoints,
+            name: "ShutterMap Local History Backup",
+            preservingPointIdentifiers: true
+        )
+        try Data(gpx.utf8).write(to: backupURL, options: .atomic)
     }
 
     private static func makeStagingFileURL(

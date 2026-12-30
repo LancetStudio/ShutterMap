@@ -2549,13 +2549,26 @@ enum VideoWrittenMetadata {
     static let email = AVMetadataIdentifier(rawValue: "mdta/\(AppIdentity.videoMetadataPrefix)email")
     static let website = AVMetadataIdentifier(rawValue: "mdta/\(AppIdentity.videoMetadataPrefix)website")
 
+    /// Recognizes ShutterMap email/website QuickTime `mdta` keys across both the
+    /// open-source (`org.shuttermap.*`) and vendor/App Store (`*.shuttermap.*`) channels
+    /// so clearing written info in either channel never leaves personal contact metadata behind.
+    private static func isShutterMapMDTAIdentifier(_ raw: String, suffix: String) -> Bool {
+        guard raw.hasPrefix("mdta/") else { return false }
+        let key = raw.dropFirst("mdta/".count).lowercased()
+        return key == "org.shuttermap.\(suffix)" || key.hasSuffix(".shuttermap.\(suffix)")
+    }
+
     static func field(for id: AVMetadataIdentifier?) -> Field? {
+        guard let id else { return nil }
         switch id {
-        case .quickTimeMetadataAuthor, .quickTimeUserDataAuthor, .commonIdentifierAuthor, .iTunesMetadataAuthor, AVMetadataIdentifier(rawValue: "uiso/auth"): .author
-        case email: .email
-        case website: .website
-        case .quickTimeMetadataCopyright, .quickTimeUserDataCopyright, .commonIdentifierCopyrights, .iTunesMetadataCopyright, .isoUserDataCopyright: .copyright
-        default: nil
+        case .quickTimeMetadataAuthor, .quickTimeUserDataAuthor, .commonIdentifierAuthor, .iTunesMetadataAuthor, AVMetadataIdentifier(rawValue: "uiso/auth"): return .author
+        case email: return .email
+        case website: return .website
+        case .quickTimeMetadataCopyright, .quickTimeUserDataCopyright, .commonIdentifierCopyrights, .iTunesMetadataCopyright, .isoUserDataCopyright: return .copyright
+        default:
+            if isShutterMapMDTAIdentifier(id.rawValue, suffix: "email") { return .email }
+            if isShutterMapMDTAIdentifier(id.rawValue, suffix: "website") { return .website }
+            return nil
         }
     }
 
@@ -2801,6 +2814,9 @@ enum ISOVideoMetadataEditor {
 
     private static let freeSpaceWrittenInfoMarkers: [Data] = [
         Data(AppIdentity.videoMetadataPrefix.utf8),
+        Data("org.shuttermap.".utf8),
+        Data(".shuttermap.email".utf8),
+        Data(".shuttermap.website".utf8),
         Data("com.apple.quicktime.author".utf8),
         Data("com.apple.quicktime.copyright".utf8),
         Data("dc:creator".utf8),
@@ -2976,18 +2992,32 @@ enum ISOVideoMetadataEditor {
                 redactions.append(entry.start..<entry.end)
                 return nil
             }
-            guard let clearScope = nestedXMPClearScope else {
-                return Data(data[entry.start..<entry.end])
+            if let clearScope = nestedXMPClearScope {
+                redactions.append(entry.start..<entry.end)
+                guard let scrubbed = try scrubNestedXMP(
+                    nestedXMPPacket(from: entry, in: data),
+                    clearScope: clearScope
+                ) else { return nil }
+                if entry.kind == xmpBoxKind {
+                    return try box(xmpBoxKind, scrubbed)
+                }
+                return try box(Data("uuid".utf8), adobeXMPUUID + scrubbed)
             }
-            redactions.append(entry.start..<entry.end)
-            guard let scrubbed = try scrubNestedXMP(
-                nestedXMPPacket(from: entry, in: data),
-                clearScope: clearScope
-            ) else { return nil }
-            if entry.kind == xmpBoxKind {
-                return try box(xmpBoxKind, scrubbed)
+            // During normal location re-tagging (`location == true, clearScope == nil`),
+            // scrub stale GPS from valid nested moov/udta/XMP_ packets so old and new
+            // coordinates never coexist, while tolerating unrelated malformed camera XMP.
+            if location,
+               let packet = try? nestedXMPPacket(from: entry, in: data),
+               let parsed = CGImageMetadataCreateFromXMPData(packet as CFData),
+               PhotoLocationMetadataRemoval.hasGPS(parsed) {
+                redactions.append(entry.start..<entry.end)
+                guard let scrubbed = try? scrubNestedXMP(packet, clearScope: .location) else { return nil }
+                if entry.kind == xmpBoxKind {
+                    return try box(xmpBoxKind, scrubbed)
+                }
+                return try box(Data("uuid".utf8), adobeXMPUUID + scrubbed)
             }
-            return try box(Data("uuid".utf8), adobeXMPUUID + scrubbed)
+            return Data(data[entry.start..<entry.end])
         }
         func metadata(_ container: Box, movieLevel: Bool = false) throws -> Data {
             let prefix = try number(data, container.payload, 4) == 0 ? 4 : 0
@@ -6667,11 +6697,17 @@ actor PhotoMetadataService {
         let fields = profile.map { VideoWrittenMetadata.values(profile: $0, captureDate: captureDate) } ?? [:]
         let sourceMetadata = try await sourceAsset.load(.metadata)
         let sourceTrackMetadata = try await videoTrackMetadata(sourceAsset)
-        // Only inspect/validate nested moov/udta/XMP_ during clear operations so
-        // ordinary non-clear tagging never fails on unrelated camera XMP quirks.
-        let sourceNestedXMP = clearScope != nil
-            ? try ISOVideoMetadataEditor.inspectNestedXMP(at: sourceURL, clearScope: clearScope)
-            : nil
+        // Strictly validate nested moov/udta/XMP_ during clear operations; on
+        // ordinary location tagging, inspect best-effort so valid nested XMP
+        // with stale GPS can be scrubbed without failing on camera XMP quirks.
+        let sourceNestedXMP: ISOVideoMetadataEditor.NestedXMPInspection? = if let clearScope {
+            try ISOVideoMetadataEditor.inspectNestedXMP(at: sourceURL, clearScope: clearScope)
+        } else if point != nil {
+            try? ISOVideoMetadataEditor.inspectNestedXMP(at: sourceURL, clearScope: .location)
+        } else {
+            nil
+        }
+        let rewritesNestedXMP = clearScope != nil || (point != nil && sourceNestedXMP?.hasLocation == true)
         func isNestedXMPMetadataItem(_ item: AVMetadataItem) async -> Bool {
             guard let raw = item.identifier?.rawValue else { return false }
             if raw == "udta/XMP_" || raw == "uiso/XMP_" { return true }
@@ -6685,7 +6721,7 @@ actor PhotoMetadataService {
         }
         var retainedTrackMetadata: [AVMetadataItem] = []
         for item in sourceTrackMetadata {
-            if clearScope != nil, await isNestedXMPMetadataItem(item) { continue }
+            if rewritesNestedXMP, await isNestedXMPMetadataItem(item) { continue }
             if VideoMetadataRetentionPolicy.isLocationIdentifier(item.identifier),
                point != nil || clearScope?.removesLocation == true { continue }
             if let field = VideoWrittenMetadata.field(for: item.identifier),
@@ -6695,7 +6731,7 @@ actor PhotoMetadataService {
         var retained: [AVMetadataItem] = []
         for item in sourceMetadata {
             _ = try? await item.load(.stringValue)
-            if clearScope != nil, await isNestedXMPMetadataItem(item) { continue }
+            if rewritesNestedXMP, await isNestedXMPMetadataItem(item) { continue }
             if VideoMetadataRetentionPolicy.isLocationIdentifier(item.identifier),
                point != nil || clearScope?.removesLocation == true { continue }
             if let field = VideoWrittenMetadata.field(for: item.identifier),
@@ -6775,6 +6811,10 @@ actor PhotoMetadataService {
                 }
                 if let clearScope, try ISOVideoMetadataEditor.inspectNestedXMP(at: stagedURL).hasNestedXMP {
                     try ISOVideoMetadataEditor.rewriteNestedXMPOnly(at: stagedURL, clearScope: clearScope)
+                } else if point != nil,
+                          let nested = try? ISOVideoMetadataEditor.inspectNestedXMP(at: stagedURL),
+                          nested.hasLocation {
+                    try? ISOVideoMetadataEditor.rewriteNestedXMPOnly(at: stagedURL, clearScope: .location)
                 }
             }
             if writesXMP { try VideoXMPBox.install(xmpPacket, at: stagedURL) }
@@ -7134,7 +7174,6 @@ actor PhotoMetadataService {
         for item in outputMetadata where VideoMetadataRetentionPolicy.isLocationIdentifier(item.identifier) {
             guard let value = try? await item.load(.stringValue),
                   let coordinate = coordinate(fromISO6709: value),
-                  expectedPoint.measuredAltitude != nil || coordinate.isTwoDimensional,
             // ISO base-media writers commonly normalize ISO 6709 values to
             // four decimal places (roughly 11 m at the equator).
                   abs(coordinate.latitude - expectedPoint.latitude) < 0.000_1,
@@ -7142,6 +7181,16 @@ actor PhotoMetadataService {
                 // A new global coordinate cannot hide an old or unreadable
                 // track coordinate in an otherwise successful export.
                 throw MetadataError.videoGPSVerificationFailed
+            }
+            if let expectedAltitude = expectedPoint.measuredAltitude {
+                guard let actualAltitude = coordinate.altitude,
+                      abs(actualAltitude - expectedAltitude) < 1.0 else {
+                    throw MetadataError.videoGPSVerificationFailed
+                }
+            } else {
+                guard coordinate.isTwoDimensional else {
+                    throw MetadataError.videoGPSVerificationFailed
+                }
             }
             foundLocation = true
         }
@@ -7160,7 +7209,7 @@ actor PhotoMetadataService {
         }
     }
 
-    private func coordinate(fromISO6709 value: String) -> (latitude: Double, longitude: Double, isTwoDimensional: Bool)? {
+    private func coordinate(fromISO6709 value: String) -> (latitude: Double, longitude: Double, altitude: Double?, isTwoDimensional: Bool)? {
         guard let match = PhotoMetadataISOFitRegex.expression.firstMatch(
                 in: value,
                 range: NSRange(value.startIndex..., in: value)
@@ -7169,12 +7218,19 @@ actor PhotoMetadataService {
               let longitudeRange = Range(match.range(at: 2), in: value),
               let latitude = Double(value[latitudeRange]),
               let longitude = Double(value[longitudeRange]) else { return nil }
-        return (latitude, longitude, value[longitudeRange.upperBound...] == "/")
+        let altitude: Double?
+        if match.range(at: 3).location != NSNotFound,
+           let altitudeRange = Range(match.range(at: 3), in: value) {
+            altitude = Double(value[altitudeRange])
+        } else {
+            altitude = nil
+        }
+        return (latitude, longitude, altitude, altitude == nil && value[longitudeRange.upperBound...] == "/")
     }
 
     private enum PhotoMetadataISOFitRegex {
         static let expression: NSRegularExpression = {
-            let pattern = #"^([+-]\d{2}(?:\.\d+)?)([+-]\d{3}(?:\.\d+)?)"#
+            let pattern = #"^([+-]\d{2}(?:\.\d+)?)([+-]\d{3}(?:\.\d+)?)([+-]\d+(?:\.\d+)?)?(?:CRS[^/]+)?/$"#
             return try! NSRegularExpression(pattern: pattern)
         }()
     }

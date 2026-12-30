@@ -36,6 +36,7 @@ ShutterMap 是适用于 iPhone、iPad 和 Mac 的原生 SwiftUI 摄影定位与�
 ## 版本渠道说明
 
 - **GitHub 开源社区版（默认 `SHUTTERMAP_CHANNEL=github`）**：基于 GNU GPLv3 开源，免费开放全部功能，无试用期限制、不触发 StoreKit 付费弹窗；使用公开默认命名空间 `org.shuttermap.ShutterMap`，可直接由源码编译与测试。
+  - [下载 ShutterMap 1.2.38（macOS 通用无签名 DMG）](https://github.com/LancetStudio/ShutterMap/releases/download/v1.2.38/ShutterMap-1.2.38-macOS-universal-unsigned.dmg) · [SHA-256 校验值](https://github.com/LancetStudio/ShutterMap/releases/download/v1.2.38/SHA256SUMS.txt)
 - **App Store 官方发行版**：由唯一著作权人 Lancet Studio 正式签名上架 iPhone、iPad 与 Mac，提供官方自动更新、开箱即用的 Apple iCloud 私有云同步与 14 天全功能免费试用（不自动续费）+ 一次性永久买断，支持恢复购买。
 
 ---
@@ -66,8 +67,8 @@ xcodebuild -project ShutterMap.xcodeproj -scheme ShutterMap \
 cp Config/LocalSigning.xcconfig.example Config/LocalSigning.xcconfig
 ```
 
-1. 在 `Config/LocalSigning.xcconfig`（已加入 `.gitignore`，不会提交到公开仓库）中填入你自己的 `DEVELOPMENT_TEAM` 和 `Bundle Identifier`。
-2. 在 Apple Developer 后台为你的 App ID 关联 `iCloud.<你的 Bundle ID>` 容器。
+1. 在 `Config/LocalSigning.xcconfig`（已加入 `.gitignore`，不会提交到公开仓库）中修改 `*_github` 键（`SHUTTERMAP_TEAM_github`、`SHUTTERMAP_BUNDLE_ID_github`），即可保持默认 `github` 免费开源渠道并以你的个人团队签名运行（无需开启 `appstore` 内购渠道）。
+2. 在 Apple Developer 后台为你的 App ID 关联 `iCloud.<你的 Bundle ID>` 容器；如需使用 iCloud Drive 文档目录，请复制 `Config/Info.plist` / `Config/Info-macOS.plist` 到 `Config/Local/`，将其中静态 `NSUbiquitousContainers` 字典键同步改为 `iCloud.<你的 Bundle ID>`，并在 `LocalSigning.xcconfig` 中指向副本路径。
 3. 在 CloudKit Console 的新容器开发环境导入 `Config/ShutterMap-CloudKit.ckdb`，确认 `LocationPoint` 字段及私有 `MetadataProfile` 的 `payload` 加密字节字段权限后部署到生产环境。
 
 ### 3. Mac 宿主回归测试

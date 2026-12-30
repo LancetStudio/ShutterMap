@@ -1067,3 +1067,5 @@
 "视频包含动态位置元数据轨道，暂不支持清除，原视频未修改" = "This video contains a timed location metadata track that cannot be cleared yet. The original video was not modified.";
 "清除会更新图库中的当前版本（即使选择了“导出副本”）；未修改的原片仍可能保留相关信息。可点“撤回”恢复。" = "Clearing updates the current version in Photos even when Export Copy is selected. The unmodified original in Photos may still retain the original information. Use Undo to restore it.";
 "清除会直接修改所选文件，并更新图库中的当前版本（即使选择了“导出副本”）；图库中未修改的原片仍可能保留相关信息。可点“撤回”恢复。" = "Clearing modifies the selected files directly and updates the current version in Photos even when Export Copy is selected. Unmodified originals in Photos may still retain the original information. Use Undo to restore them.";
+"开源版本" = "Open-Source Build";
+"GPLv3 开源免费版" = "GPLv3 Free Open-Source";

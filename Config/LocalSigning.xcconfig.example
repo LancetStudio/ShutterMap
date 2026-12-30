@@ -1,17 +1,25 @@
 // Copy this file to Config/LocalSigning.xcconfig (gitignored) to configure
 // local Apple Development / App Store signing without editing tracked files.
 //
-// Build the App Store channel locally by passing `SHUTTERMAP_CHANNEL=appstore`
-// to xcodebuild (or uncommenting SHUTTERMAP_CHANNEL = appstore below).
-
-// SHUTTERMAP_CHANNEL = appstore
-SHUTTERMAP_BUNDLE_ID_appstore = com.yourcompany.shuttermap
-SHUTTERMAP_TEAM_appstore = YOUR_TEAM_ID
-SHUTTERMAP_CODE_SIGN_STYLE_appstore = Automatic
-SHUTTERMAP_CODE_SIGN_IDENTITY_appstore = Apple Development
-SHUTTERMAP_STORAGE_FOLDER_appstore = ShutterMapStore
-SHUTTERMAP_VIDEO_METADATA_PREFIX_appstore = com.yourcompany.shuttermap.
+// Option A (Recommended for personal/community builds — keeps GPLv3 free mode
+// without StoreKit paywall, default SHUTTERMAP_CHANNEL = github):
+SHUTTERMAP_BUNDLE_ID_github = com.yourcompany.shuttermap
+SHUTTERMAP_TEAM_github = YOUR_TEAM_ID
+SHUTTERMAP_CODE_SIGN_STYLE_github = Automatic
+SHUTTERMAP_CODE_SIGN_IDENTITY_github = Apple Development
 // Optional channel-specific Info.plist copies (gitignored under Config/Local/)
 // when NSUbiquitousContainers needs a custom iCloud.<bundle-id> dictionary key:
+// SHUTTERMAP_INFOPLIST_IOS_github = Config/Local/Info-Personal.plist
+// SHUTTERMAP_INFOPLIST_MAC_github = Config/Local/Info-macOS-Personal.plist
+//
+// Option B (Publisher App Store channel — enables SHUTTERMAP_APPSTORE StoreKit):
+// Pass `SHUTTERMAP_CHANNEL=appstore` to xcodebuild (or uncomment below).
+// SHUTTERMAP_CHANNEL = appstore
+// SHUTTERMAP_BUNDLE_ID_appstore = com.yourcompany.shuttermap
+// SHUTTERMAP_TEAM_appstore = YOUR_TEAM_ID
+// SHUTTERMAP_CODE_SIGN_STYLE_appstore = Automatic
+// SHUTTERMAP_CODE_SIGN_IDENTITY_appstore = Apple Development
+// SHUTTERMAP_STORAGE_FOLDER_appstore = ShutterMapStore
+// SHUTTERMAP_VIDEO_METADATA_PREFIX_appstore = com.yourcompany.shuttermap.
 // SHUTTERMAP_INFOPLIST_IOS_appstore = Config/Local/Info-AppStore.plist
 // SHUTTERMAP_INFOPLIST_MAC_appstore = Config/Local/Info-macOS-AppStore.plist

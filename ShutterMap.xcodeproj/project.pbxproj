@@ -620,8 +620,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F81200000000000000000202 /* ShutterMap.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 190;
-				MARKETING_VERSION = 1.2.37;
+				CURRENT_PROJECT_VERSION = 191;
+				MARKETING_VERSION = 1.2.38;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ENABLE_MODULES = YES;
@@ -658,8 +658,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F81200000000000000000202 /* ShutterMap.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 190;
-				MARKETING_VERSION = 1.2.37;
+				CURRENT_PROJECT_VERSION = 191;
+				MARKETING_VERSION = 1.2.38;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ENABLE_MODULES = YES;

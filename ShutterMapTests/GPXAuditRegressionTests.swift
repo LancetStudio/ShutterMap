@@ -5855,4 +5855,99 @@ extension GPXAuditRegressionTests {
         XCTAssertEqual(merged.count, 1)
         XCTAssertEqual(merged[0].measuredAltitude, 99, "User's manual elevation edit must not be overwritten by accuracy refinement")
     }
+
+    @MainActor
+    func testFreshUnboundInstallPreservesImportedGPXAcrossRelaunchAndLocalSwitch() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ShutterMap-FreshUnboundPersist-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = "ShutterMap.FreshUnboundPersist.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.set(LocationStorageMode.localAndICloud.rawValue, forKey: LocationStorageMode.defaultsKey)
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let importedPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_775_000_000),
+            latitude: 31.2304,
+            longitude: 121.4737,
+            altitude: 12,
+            horizontalAccuracy: 5,
+            source: .importedGPX
+        )
+        do {
+            let firstLaunch = TrackStore(storageDirectory: directory, defaults: defaults)
+            XCTAssertNil(firstLaunch.activeCloudAccountScope)
+            XCTAssertTrue(firstLaunch.append(importedPoint))
+            XCTAssertEqual(firstLaunch.points.map(\.id), [importedPoint.id])
+        }
+
+        // Relaunch while still never bound to any iCloud account: imported GPX must remain visible.
+        let relaunched = TrackStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertNil(relaunched.activeCloudAccountScope)
+        XCTAssertEqual(relaunched.points.map(\.id), [importedPoint.id])
+        XCTAssertFalse(relaunched.requiresCloudAccountBindingBeforeStorageModeSwitch(to: .localOnly))
+
+        // Switching to .localOnly offline succeeds, preserves the point, and removes the initial staging file.
+        try relaunched.setStorageMode(.localOnly)
+        XCTAssertEqual(relaunched.storageMode, .localOnly)
+        XCTAssertEqual(relaunched.points.map(\.id), [importedPoint.id])
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: directory.appendingPathComponent("locations-staging-initial.sqlite").path
+        ))
+        let localDB = try LocationPointDatabase(url: directory.appendingPathComponent("locations-local.sqlite"))
+        XCTAssertEqual(try localDB.loadAll().map(\.id), [importedPoint.id])
+    }
+
+    @MainActor
+    func testCloudToLocalOnlySwitchArchivesDisplacedLocalHistoryBackup() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ShutterMap-LocalBackup-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = "ShutterMap.LocalBackup.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.set(LocationStorageMode.localAndICloud.rawValue, forKey: LocationStorageMode.defaultsKey)
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let localOnlyPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_775_100_000),
+            latitude: 30.2741,
+            longitude: 120.1551,
+            horizontalAccuracy: 6,
+            source: .timedGPS,
+            needsUpload: false
+        )
+        let cloudPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_775_200_000),
+            latitude: 31.2304,
+            longitude: 121.4737,
+            horizontalAccuracy: 5,
+            source: .timedGPS,
+            needsUpload: false
+        )
+        let localURL = directory.appendingPathComponent("locations-local.sqlite")
+        try LocationPointDatabase(url: localURL).replaceAll(with: [localOnlyPoint])
+
+        let account = TrackStore.accountScopeIdentifier(
+            containerIdentifier: "iCloud.org.shuttermap.ShutterMap",
+            userRecordName: "backup-test-user"
+        )
+        let store = TrackStore(storageDirectory: directory, defaults: defaults)
+        _ = try store.bind(toCloudAccountScope: account)
+        try store.mergeRemote([cloudPoint], accountScope: account)
+        try store.setStorageMode(.localOnly)
+
+        XCTAssertEqual(store.points.map(\.id), [cloudPoint.id])
+        let backupsDir = directory.appendingPathComponent("LocalHistoryBackups", isDirectory: true)
+        let backups = try FileManager.default.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "gpx" }
+        XCTAssertEqual(backups.count, 1)
+        let recovered = try GPXImporter.points(from: Data(contentsOf: backups[0]), preservingPointIdentifiers: true)
+        XCTAssertEqual(recovered.map(\.id), [localOnlyPoint.id])
+    }
 }

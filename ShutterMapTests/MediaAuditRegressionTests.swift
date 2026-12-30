@@ -9078,4 +9078,90 @@ extension MediaAuditRegressionTests {
         XCTAssertTrue(FileManager.default.fileExists(atPath: destPhoto.path), "Rollback deleted a concurrently replaced file!")
         XCTAssertEqual(try Data(contentsOf: destPhoto), replacementBytes)
     }
+
+    func testCrossChannelVideoMetadataFieldRecognitionAndClearing() async throws {
+        // Both open-source and vendor/App Store ShutterMap mdta prefixes are recognized;
+        // unrelated third-party mdta identifiers are never touched.
+        XCTAssertEqual(VideoWrittenMetadata.field(for: AVMetadataIdentifier(rawValue: "mdta/org.shuttermap.email")), .email)
+        XCTAssertEqual(VideoWrittenMetadata.field(for: AVMetadataIdentifier(rawValue: "mdta/org.shuttermap.website")), .website)
+        XCTAssertEqual(VideoWrittenMetadata.field(for: AVMetadataIdentifier(rawValue: "mdta/com.vendor.shuttermap.email")), .email)
+        XCTAssertEqual(VideoWrittenMetadata.field(for: AVMetadataIdentifier(rawValue: "mdta/com.vendor.shuttermap.website")), .website)
+        XCTAssertNil(VideoWrittenMetadata.field(for: AVMetadataIdentifier(rawValue: "mdta/com.otherapp.email")))
+        XCTAssertNil(VideoWrittenMetadata.field(for: AVMetadataIdentifier(rawValue: "mdta/com.otherapp.website")))
+
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let baseMOV = try await generatedMovieDateFixture(in: root, type: .mov, headerDate: nil)
+        let crossChannelMOV = root.appendingPathComponent("cross-channel-written.mov")
+        guard let exporter = AVAssetExportSession(asset: AVURLAsset(url: baseMOV), presetName: AVAssetExportPresetPassthrough) else {
+            XCTFail("Passthrough exporter unavailable")
+            return
+        }
+        let foreignEmail = AVMutableMetadataItem()
+        foreignEmail.identifier = AVMetadataIdentifier(rawValue: "mdta/com.example.shuttermap.email")
+        foreignEmail.value = "photographer@example.invalid" as NSString
+        foreignEmail.dataType = kCMMetadataBaseDataType_UTF8 as String
+        let foreignWebsite = AVMutableMetadataItem()
+        foreignWebsite.identifier = AVMetadataIdentifier(rawValue: "mdta/com.example.shuttermap.website")
+        foreignWebsite.value = "https://example.invalid" as NSString
+        foreignWebsite.dataType = kCMMetadataBaseDataType_UTF8 as String
+        exporter.metadata = [foreignEmail, foreignWebsite]
+        try await exporter.export(to: crossChannelMOV, as: .mov)
+
+        let inspectBefore = try await PhotoMetadataService.shared.inspectVideoInformation(
+            sourceURL: crossChannelMOV, scope: .writtenInformation
+        )
+        XCTAssertTrue(inspectBefore.hadWrittenInformation)
+
+        let results = await PhotoMetadataService.shared.clearLocations(
+            urls: [crossChannelMOV],
+            scope: .writtenInformation,
+            knownMediaKinds: [crossChannelMOV: .video],
+            fileReplacementURLs: [crossChannelMOV],
+            outputDirectory: root
+        )
+        let result = try XCTUnwrap(results.first)
+        guard case .success(let cleanedURL, _) = result.outcome else {
+            XCTFail("Expected cross-channel MOV clear to succeed: \(result.outcome)")
+            return
+        }
+        let inspectAfter = try await PhotoMetadataService.shared.inspectVideoInformation(
+            sourceURL: cleanedURL, scope: .writtenInformation
+        )
+        XCTAssertFalse(inspectAfter.hadWrittenInformation, "Cross-channel ShutterMap email/website leaked after clear")
+    }
+
+    func testNormalVideoRetagScrubsStaleNestedUserDataXMPGPSWhileKeepingNonLocationTags() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let nestedPacket = Data("""
+        <x:xmpmeta xmlns:x="adobe:ns:meta/">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description rdf:about=""
+          xmlns:exif="http://ns.adobe.com/exif/1.0/"
+          xmlns:audit="https://example.invalid/shuttermap/audit/"
+          exif:GPSLatitude="31,13.8N"
+          exif:GPSLongitude="121,28.2E">
+          <audit:Marker>keep-on-retag</audit:Marker>
+        </rdf:Description></rdf:RDF></x:xmpmeta>
+        """.utf8)
+        let source = try await generatedMovieDateFixture(in: root, type: .mp4, headerDate: nil)
+        try injectNestedUserDataXMP(nestedPacket, into: source)
+        let newPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_750_000_000),
+            latitude: 35.6812, longitude: 139.7671, altitude: 42,
+            horizontalAccuracy: 5, source: .timedGPS
+        )
+        let retagged = try await PhotoMetadataService.shared.writeLibraryResource(
+            sourceURL: source,
+            originalFilename: "retagged-nested.mp4",
+            point: newPoint,
+            captureDate: newPoint.timestamp,
+            profile: disabledWrittenProfile,
+            outputDirectory: root
+        )
+        let afterNested = try ISOVideoMetadataEditor.inspectNestedXMP(at: retagged)
+        XCTAssertFalse(afterNested.hasLocation, "Normal video re-tag left stale GPS inside moov/udta/XMP_")
+        XCTAssertTrue(afterNested.hasNestedXMP, "Non-location nested XMP tags should be preserved on normal re-tag")
+    }
 }
