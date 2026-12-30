@@ -510,7 +510,7 @@ private final class PhotoLibraryBatchTestRun {
             owned.assets = assets.map(\.localIdentifier)
             var originals: [PhotoSourceFingerprint] = []
             for candidate in assets { originals.append(try await fingerprint(candidate.localIdentifier)) }
-            let owned = owned, prefix = prefix, preparedAssets = assets
+            let ownedBox = owned, albumPrefix = prefix, preparedAssets = assets
             phase("initial-edit")
             try await PHPhotoLibrary.shared().performChanges {
                 for (index, candidate) in preparedAssets.enumerated() {
@@ -519,9 +519,9 @@ private final class PhotoLibraryBatchTestRun {
                     request.location = index == 1 ? nil : initialLocation
                     request.isFavorite = index == 0
                 }
-                let album = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: prefix)
+                let album = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: albumPrefix)
                 album.addAssets(preparedAssets as NSArray)
-                owned.albums.append(album.placeholderForCreatedAssetCollection.localIdentifier)
+                ownedBox.albums.append(album.placeholderForCreatedAssetCollection.localIdentifier)
             }
             return originals
         }
@@ -542,16 +542,16 @@ private final class PhotoLibraryBatchTestRun {
             try require(CGImageDestinationFinalize(destination), "Synthetic image encoding failed")
         }
         let originals = try sources.map { try PhotoSourceFingerprint.capture(at: $0) }
-        let sources = sources, types = types, filenames = filenames, owned = owned, prefix = prefix
+        let importSources = sources, importTypes = types, importFilenames = filenames, ownedBox = owned, albumPrefix = prefix
         phase("import")
         try await PHPhotoLibrary.shared().performChanges {
             var placeholders: [PHObjectPlaceholder] = []
-            for (index, url) in sources.enumerated() {
+            for (index, url) in importSources.enumerated() {
                 let request = PHAssetCreationRequest.forAsset()
                 let options = PHAssetResourceCreationOptions()
-                if #available(iOS 26, *) { options.contentType = types[index] }
-                else { options.uniformTypeIdentifier = types[index].identifier }
-                options.originalFilename = filenames[index]
+                if #available(iOS 26, *) { options.contentType = importTypes[index] }
+                else { options.uniformTypeIdentifier = importTypes[index].identifier }
+                options.originalFilename = importFilenames[index]
                 options.shouldMoveFile = false
                 request.addResource(with: .photo, fileURL: url, options: options)
                 request.creationDate = date.addingTimeInterval(Double(index))
@@ -559,11 +559,11 @@ private final class PhotoLibraryBatchTestRun {
                 request.isFavorite = index == 0
                 guard let placeholder = request.placeholderForCreatedAsset else { return }
                 placeholders.append(placeholder)
-                owned.assets.append(placeholder.localIdentifier)
+                ownedBox.assets.append(placeholder.localIdentifier)
             }
-            let album = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: prefix)
+            let album = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: albumPrefix)
             album.addAssets(placeholders as NSArray)
-            owned.albums.append(album.placeholderForCreatedAssetCollection.localIdentifier)
+            ownedBox.albums.append(album.placeholderForCreatedAssetCollection.localIdentifier)
         }
         return originals
     }

@@ -28,17 +28,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Build ShutterMap iOS Simulator (GitHub GPLv3 channel, unsigned)
-        run: |
-          xcodebuild -project ShutterMap.xcodeproj \
-            -scheme ShutterMap \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            SHUTTERMAP_CHANNEL=github \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-      - name: Run ShutterMap audit & regression tests (iOS Simulator)
+      - name: Build and test ShutterMap on iOS Simulator (GitHub GPLv3 channel, unsigned)
         run: |
           SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c '
           import json, sys
