@@ -587,7 +587,14 @@ final class PurchaseUnlockRegressionTests: XCTestCase {
         let keychain = InstallationPurchaseStore.keychain(service: service)
         let account = UUID().uuidString
         defer { try? keychain.delete(account) }
-        try keychain.write(account, Data("secure-test".utf8))
+        do {
+            try keychain.write(account, Data("secure-test".utf8))
+        } catch InstallationPurchaseStore.StorageError.keychain(errSecMissingEntitlement)
+            where !PurchaseManager.isAppStoreChannel {
+            throw XCTSkip(
+                "Real Data Protection Keychain requires a signed host entitlement (unavailable in unsigned open-source CI builds)."
+            )
+        }
         XCTAssertEqual(try keychain.read(account), Data("secure-test".utf8))
         try keychain.write(account, Data("updated-test".utf8))
         XCTAssertEqual(try keychain.read(account), Data("updated-test".utf8))
