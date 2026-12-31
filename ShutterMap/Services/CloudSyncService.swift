@@ -1466,6 +1466,10 @@ final class CloudSyncService: ObservableObject {
         "\(deferredRetryDefaultsPrefix).freshUploadRecordIDs"
     }
 
+    private static var userDeletedLocationZoneScopesDefaultsKey: String {
+        "cloudSync.userDeletedLocationZoneScopes.\(cloudEnvironment)"
+    }
+
     struct RestoredDeferredRetryPlan: Equatable {
         let ledgerAccountScope: String?
         let ledgerRetryDate: Date?
@@ -1551,6 +1555,7 @@ final class CloudSyncService: ObservableObject {
     private var activeLocalMergeCount = 0
     private var storageModeChangeIsPending = false
     private var storageModeChangeNeedsReadOnlyPull = false
+    var beforeStorageModeCommitForTesting: (@MainActor () async -> Void)?
     private var activeCloudWriteCount = 0
     private var accountChangeGeneration: UInt64 = 0
     private var accountChangeObserver: NSObjectProtocol?
@@ -1628,7 +1633,8 @@ final class CloudSyncService: ObservableObject {
         workerInactivityTimeout: TimeInterval = CloudSyncService.visibleSyncTimeout,
         manualInactivityTimeout: TimeInterval = CloudSyncService.userInitiatedSyncTimeout,
         verifiedSetupClock: @escaping () -> ContinuousClock.Instant = { .now },
-        enablesSystemSideEffects: Bool = false
+        enablesSystemSideEffects: Bool = false,
+        accountChangeNotificationCenter: NotificationCenter? = nil
     ) {
         self.backend = backend
         self.store = store
@@ -1656,8 +1662,10 @@ final class CloudSyncService: ObservableObject {
             status = .disabled
         }
 
-        if backend != nil, enablesSystemSideEffects {
-            accountChangeObserver = NotificationCenter.default.addObserver(
+        let resolvedAccountChangeCenter = accountChangeNotificationCenter
+            ?? (enablesSystemSideEffects ? .default : nil)
+        if backend != nil, let resolvedAccountChangeCenter {
+            accountChangeObserver = resolvedAccountChangeCenter.addObserver(
                 forName: .CKAccountChanged,
                 object: nil,
                 queue: .main
@@ -2047,13 +2055,20 @@ final class CloudSyncService: ObservableObject {
     }
 
     @discardableResult
-    func updateLocationStorageMode(_ newMode: LocationStorageMode) async -> Bool {
+    func updateLocationStorageMode(
+        _ newMode: LocationStorageMode,
+        dailyGPX dailyGPXOverride: DailyGPXExportService? = nil
+    ) async -> Bool {
         let oldMode = settings.locationStorageMode
         guard newMode != oldMode else { return true }
         guard !storageModeChangeIsPending else { return false }
 
         storageModeChangeIsPending = true
-        storageModeChangeNeedsReadOnlyPull = newMode == .localOnly
+        let initialAccountGeneration = accountChangeGeneration
+        let initialAccountScope = store.activeCloudAccountScope
+        let needsReadOnlyTransitionPull = newMode == .localOnly
+            || (oldMode == .iCloudOnly && newMode.retainsLocalCopy)
+        storageModeChangeNeedsReadOnlyPull = needsReadOnlyTransitionPull
         let metadataTransitionLease = newMode == .localOnly
             && enablesSystemSideEffects
             ? MetadataCloudSyncService.shared.beginLocalOnlyTransition()
@@ -2069,11 +2084,27 @@ final class CloudSyncService: ObservableObject {
             if settings.locationStorageMode.usesICloud {
                 // A read-only transition may have consumed an upload demand
                 // while the old cloud mode remained active after a failure.
-                if newMode == .localOnly && store.hasPendingUpload {
+                if needsReadOnlyTransitionPull && store.hasPendingUpload {
                     _ = enqueueTrackedDemand(.upload)
                 }
                 _ = startWorker()
             }
+        }
+        func abortForCloudAccountChange() -> Bool {
+            status = .unavailable(
+                L10n.format(
+                    "更改保存位置失败：%@",
+                    TrackStore.AccountScopeError.changed.localizedDescription
+                )
+            )
+            if oldMode.usesICloud {
+                _ = enqueueExternalDemand(
+                    .all,
+                    resumesPausedRetry: true,
+                    awaitsCompletion: false
+                )
+            }
+            return false
         }
 
         if newMode == .localOnly {
@@ -2091,14 +2122,25 @@ final class CloudSyncService: ObservableObject {
                 }
             }
         }
+        if oldMode.usesICloud,
+           accountChangeGeneration != initialAccountGeneration
+            || (initialAccountScope != nil
+                && store.activeCloudAccountScope != initialAccountScope) {
+            return abortForCloudAccountChange()
+        }
 
         // iCloud-only keeps just an offline upload queue on disk. Before a
         // mode that promises a durable local copy is enabled, refresh the full
         // cloud history so the new local copy is complete.
         if oldMode == .iCloudOnly, newMode.retainsLocalCopy {
             guard await refreshForStorageModeTransition(
-                pullOnly: newMode == .localOnly
-            ) else { return false }
+                pullOnly: true
+            ) else {
+                if accountChangeGeneration != initialAccountGeneration {
+                    return abortForCloudAccountChange()
+                }
+                return false
+            }
         }
         // A local+iCloud replica starts on an unbound staging file until
         // CloudKit confirms the active account. When persisted history exists
@@ -2112,6 +2154,10 @@ final class CloudSyncService: ObservableObject {
                 allowDuringStorageModeChange: true
             )
             guard bound, !Task.isCancelled else {
+                if !Task.isCancelled,
+                   accountChangeGeneration != initialAccountGeneration {
+                    return abortForCloudAccountChange()
+                }
                 status = .unavailable(
                     L10n.text("尚未完成 iCloud 账户确认，请等待同步准备完成或联网后再更改保存位置。")
                 )
@@ -2119,12 +2165,22 @@ final class CloudSyncService: ObservableObject {
             }
         }
         guard !Task.isCancelled else { return false }
+        if oldMode.usesICloud,
+           accountChangeGeneration != initialAccountGeneration
+            || (initialAccountScope != nil
+                && store.activeCloudAccountScope != initialAccountScope)
+            || (oldMode == .iCloudOnly && newMode.retainsLocalCopy
+                && store.activeCloudAccountScope == nil) {
+            return abortForCloudAccountChange()
+        }
+        let expectedAccountGeneration = accountChangeGeneration
+        let expectedAccountScope = store.activeCloudAccountScope
 
         // A GPX export can already be writing to the old iCloud Drive URL.
         // Quiesce its file lane before publishing the new local-only choice;
         // rechecking the mode after export cannot undo a completed cloud write.
-        let dailyGPX = enablesSystemSideEffects
-            ? DailyGPXExportService.shared : nil
+        let dailyGPX = dailyGPXOverride
+            ?? (enablesSystemSideEffects ? DailyGPXExportService.shared : nil)
         if let dailyGPX {
             guard await dailyGPX.beginStorageModeTransition() else {
                 status = .unavailable(
@@ -2134,6 +2190,10 @@ final class CloudSyncService: ObservableObject {
             }
         }
         defer { dailyGPX?.endStorageModeTransition() }
+        if let beforeCommitHook = beforeStorageModeCommitForTesting {
+            beforeStorageModeCommitForTesting = nil
+            await beforeCommitHook()
+        }
         guard !Task.isCancelled else { return false }
 
         // The awaited ticket above belongs to a completed worker batch. New
@@ -2142,6 +2202,16 @@ final class CloudSyncService: ObservableObject {
         // after the mode changes instead of waiting on unrelated later writes.
         invalidateActiveWorker()
         guard await waitForActiveLocalMergesToFinish() else { return false }
+        guard !Task.isCancelled else { return false }
+        // Re-verify account generation and cloud binding after all async waits
+        // (including GPX export quiesce) so an intervening CKAccountChanged
+        // cannot clear store.points and commit an empty local snapshot.
+        if oldMode.usesICloud {
+            guard accountChangeGeneration == expectedAccountGeneration,
+                  store.activeCloudAccountScope == expectedAccountScope else {
+                return abortForCloudAccountChange()
+            }
+        }
         discardPendingDemands(succeeded: false)
 
         do {
@@ -3450,12 +3520,15 @@ final class CloudSyncService: ObservableObject {
                 let legacyPointsForLocalCopy: [LocationPoint]
                 if isReadOnlyStorageModePull {
                     // Do not create zones, subscriptions, migration records or
-                    // points while the user is leaving iCloud. An unfinished
-                    // legacy migration still needs its old default-zone points
-                    // in the local copy.
+                    // points while leaving iCloud-only or moving to local-only.
+                    // An unfinished legacy migration still needs its old
+                    // default-zone points in the local copy, and a missing or
+                    // user-deleted v2 zone must not trap the user in iCloud-only.
                     enterSyncPhase(.checkingLegacyMigration)
                     if try await hasRemoteLegacyMigrationMarker(
-                        in: backend, accountScope: accountScope
+                        in: backend,
+                        accountScope: accountScope,
+                        treatMissingZoneAsAbsent: true
                     ) {
                         legacyPointsForLocalCopy = []
                     } else {
@@ -3621,7 +3694,14 @@ final class CloudSyncService: ObservableObject {
                 )
                 if Self.isUserDeletedRecordZoneError(
                     error, zoneID: Self.locationZoneID
-                ) || Self.isMissingRecordZoneError(
+                ) {
+                    if let resolvedAccountScope {
+                        recordUserDeletedLocationZone(
+                            accountScope: resolvedAccountScope
+                        )
+                    }
+                    verifiedLocationSetup = nil
+                } else if Self.isMissingRecordZoneError(
                     error, zoneID: Self.locationZoneID
                 ) {
                     verifiedLocationSetup = nil
@@ -4621,6 +4701,14 @@ final class CloudSyncService: ObservableObject {
         let value = try await ICloudRequestDeadline.run(
             timeout: requestTimeout,
             onLateFailure: { [weak self] error in
+                if Self.isUserDeletedRecordZoneError(
+                    error,
+                    zoneID: Self.locationZoneID
+                ) {
+                    self?.recordUserDeletedLocationZone(
+                        accountScope: accountScope
+                    )
+                }
                 self?.publishLateServerRetryIfCurrentAccount(
                     error,
                     expectedAccountGeneration: expectedAccountGeneration,
@@ -4628,8 +4716,19 @@ final class CloudSyncService: ObservableObject {
                 )
             },
             onLateSuccess: { [weak self] value in
-                guard let self,
-                      self.accountChangeGeneration == expectedAccountGeneration else { return }
+                guard let self else { return }
+                if let error = responseFailure(value),
+                   Self.isUserDeletedRecordZoneError(
+                    error,
+                    zoneID: Self.locationZoneID
+                   ) {
+                    self.recordUserDeletedLocationZone(
+                        accountScope: accountScope
+                    )
+                }
+                guard self.accountChangeGeneration == expectedAccountGeneration else {
+                    return
+                }
                 if let error = responseFailure(value) {
                     self.publishLateServerRetryIfCurrentAccount(
                         error,
@@ -4669,8 +4768,60 @@ final class CloudSyncService: ObservableObject {
                 accountScope: accountScope,
                 environment: Self.cloudEnvironment
             )
+            clearRecordedUserDeletedLocationZone(accountScope: accountScope)
         } catch {
             logger.error("Could not retain the late CloudKit zone marker: \(String(describing: error), privacy: .private)")
+        }
+    }
+
+    private func recordUserDeletedLocationZone(accountScope: String) {
+        guard !accountScope.isEmpty else { return }
+        verifiedLocationSetup = nil
+        var scopes = Set(
+            defaults.stringArray(
+                forKey: Self.userDeletedLocationZoneScopesDefaultsKey
+            ) ?? []
+        )
+        if scopes.insert(accountScope).inserted {
+            defaults.set(
+                scopes.sorted(),
+                forKey: Self.userDeletedLocationZoneScopesDefaultsKey
+            )
+        }
+        if store.activeCloudAccountScope == accountScope {
+            try? store.markCloudZoneEstablished(
+                accountScope: accountScope,
+                environment: Self.cloudEnvironment
+            )
+        }
+    }
+
+    private func hasRecordedUserDeletedLocationZone(
+        accountScope: String
+    ) -> Bool {
+        guard !accountScope.isEmpty else { return false }
+        return (defaults.stringArray(
+            forKey: Self.userDeletedLocationZoneScopesDefaultsKey
+        ) ?? []).contains(accountScope)
+    }
+
+    private func clearRecordedUserDeletedLocationZone(accountScope: String) {
+        guard !accountScope.isEmpty else { return }
+        var scopes = Set(
+            defaults.stringArray(
+                forKey: Self.userDeletedLocationZoneScopesDefaultsKey
+            ) ?? []
+        )
+        guard scopes.remove(accountScope) != nil else { return }
+        if scopes.isEmpty {
+            defaults.removeObject(
+                forKey: Self.userDeletedLocationZoneScopesDefaultsKey
+            )
+        } else {
+            defaults.set(
+                scopes.sorted(),
+                forKey: Self.userDeletedLocationZoneScopesDefaultsKey
+            )
         }
     }
 
@@ -4933,16 +5084,21 @@ final class CloudSyncService: ObservableObject {
                     accountScope: accountScope,
                     environment: Self.cloudEnvironment
                 )
+                clearRecordedUserDeletedLocationZone(accountScope: accountScope)
                 return
             case .failure(let error):
-                if Self.retryAfterInterval(for: error) != nil {
-                    throw error
-                }
                 if Self.isUserDeletedRecordZoneError(
                     error,
                     zoneID: Self.locationZoneID
                 ) {
+                    recordUserDeletedLocationZone(accountScope: accountScope)
+                    if Self.retryAfterInterval(for: error) != nil {
+                        throw error
+                    }
                     throw SyncIntegrityError.previouslyEstablishedZoneMissing
+                }
+                if Self.retryAfterInterval(for: error) != nil {
+                    throw error
                 }
                 guard Self.isMissingRecordZoneError(
                     error,
@@ -4952,14 +5108,18 @@ final class CloudSyncService: ObservableObject {
                 }
             }
         } catch {
-            if Self.retryAfterInterval(for: error) != nil {
-                throw error
-            }
             if Self.isUserDeletedRecordZoneError(
                 error,
                 zoneID: Self.locationZoneID
             ) {
+                recordUserDeletedLocationZone(accountScope: accountScope)
+                if Self.retryAfterInterval(for: error) != nil {
+                    throw error
+                }
                 throw SyncIntegrityError.previouslyEstablishedZoneMissing
+            }
+            if Self.retryAfterInterval(for: error) != nil {
+                throw error
             }
             guard Self.isMissingRecordZoneError(
                 error,
@@ -4974,6 +5134,9 @@ final class CloudSyncService: ObservableObject {
             accountScope: accountScope,
             environment: Self.cloudEnvironment
         )
+        let zoneWasUserDeleted = hasRecordedUserDeletedLocationZone(
+            accountScope: accountScope
+        )
         let migrationWasCompleted = try store.hasCompletedLegacyCloudMigration(
             accountScope: accountScope,
             environment: Self.cloudEnvironment
@@ -4985,7 +5148,7 @@ final class CloudSyncService: ObservableObject {
             accountScope: accountScope
         )
         try Task.checkCancellation()
-        if zoneWasEstablished || migrationWasCompleted || remoteZoneSentinelExists {
+        if zoneWasEstablished || zoneWasUserDeleted || migrationWasCompleted || remoteZoneSentinelExists {
             // A previously established zone disappearing usually means the
             // user cleared this app's iCloud data. Do not silently recreate it
             // and resurrect a local cache into the cloud.
@@ -5212,13 +5375,15 @@ final class CloudSyncService: ObservableObject {
 
     private func hasRemoteLegacyMigrationMarker(
         in database: any CloudSyncBackend,
-        accountScope: String
+        accountScope: String,
+        treatMissingZoneAsAbsent: Bool = false
     ) async throws -> Bool {
         try await hasMetadataRecord(
             named: Self.legacyMigrationMarkerRecordName,
             zoneID: Self.locationZoneID,
             in: database,
-            accountScope: accountScope
+            accountScope: accountScope,
+            treatMissingZoneAsAbsent: treatMissingZoneAsAbsent
         )
     }
 
@@ -5226,13 +5391,62 @@ final class CloudSyncService: ObservableObject {
         named recordName: String,
         zoneID: CKRecordZone.ID,
         in database: any CloudSyncBackend,
-        accountScope: String
+        accountScope: String,
+        treatMissingZoneAsAbsent: Bool = false
     ) async throws -> Bool {
         let recordID = CKRecord.ID(recordName: recordName, zoneID: zoneID)
-        let results = try await performCloudRequest(
-            accountScope: accountScope,
-            responseFailure: { Self.preferredCloudFailure(in: Array($0.values)) }
-        ) { try await database.records(for: [recordID]) }
+        func isUserDeletedZoneError(_ error: Error) -> Bool {
+            if Self.isUserDeletedRecordZoneError(error, zoneID: zoneID) {
+                return true
+            }
+            if let ckError = error as? CKError,
+               ckError.code == .partialFailure,
+               let itemError = ckError.partialErrorsByItemID?[recordID] {
+                return Self.isUserDeletedRecordZoneError(
+                    itemError,
+                    zoneID: zoneID
+                )
+            }
+            return false
+        }
+        func isMissingZoneError(_ error: Error) -> Bool {
+            if Self.isMissingRecordZoneError(error, zoneID: zoneID) {
+                return true
+            }
+            if let ckError = error as? CKError,
+               ckError.code == .partialFailure,
+               let itemError = ckError.partialErrorsByItemID?[recordID] {
+                return Self.retryAfterInterval(for: itemError) == nil
+                    && Self.isMissingRecordZoneError(
+                        itemError,
+                        zoneID: zoneID
+                    )
+            }
+            return false
+        }
+        func shouldTreatZoneErrorAsAbsent(_ error: Error) -> Bool {
+            let isUserDeleted = isUserDeletedZoneError(error)
+            if zoneID == Self.locationZoneID, isUserDeleted {
+                recordUserDeletedLocationZone(accountScope: accountScope)
+            }
+            guard treatMissingZoneAsAbsent,
+                  Self.retryAfterInterval(for: error) == nil else {
+                return false
+            }
+            return isUserDeleted || isMissingZoneError(error)
+        }
+        let results: [CKRecord.ID: Result<CKRecord, Error>]
+        do {
+            results = try await performCloudRequest(
+                accountScope: accountScope,
+                responseFailure: { Self.preferredCloudFailure(in: Array($0.values)) }
+            ) { try await database.records(for: [recordID]) }
+        } catch {
+            if shouldTreatZoneErrorAsAbsent(error) {
+                return false
+            }
+            throw error
+        }
         guard let result = results[recordID] else {
             throw SyncIntegrityError.missingCloudKitResult
         }
@@ -5244,6 +5458,9 @@ final class CloudSyncService: ObservableObject {
                 && Self.retryAfterInterval(for: error) == nil:
             return false
         case .failure(let error):
+            if shouldTreatZoneErrorAsAbsent(error) {
+                return false
+            }
             throw error
         }
     }
@@ -5480,7 +5697,12 @@ final class CloudSyncService: ObservableObject {
             ) {
                 if Self.isUserDeletedRecordZoneError(
                     failure, zoneID: Self.locationZoneID
-                ) || Self.isMissingRecordZoneError(
+                ) {
+                    recordUserDeletedLocationZone(
+                        accountScope: pages.accountScope
+                    )
+                    verifiedLocationSetup = nil
+                } else if Self.isMissingRecordZoneError(
                     failure, zoneID: Self.locationZoneID
                 ) {
                     verifiedLocationSetup = nil
@@ -5512,7 +5734,12 @@ final class CloudSyncService: ObservableObject {
             // this callback until CloudKit's not-before date.
             if Self.isUserDeletedRecordZoneError(
                 error, zoneID: Self.locationZoneID
-            ) || Self.isMissingRecordZoneError(
+            ) {
+                recordUserDeletedLocationZone(
+                    accountScope: pages.accountScope
+                )
+                verifiedLocationSetup = nil
+            } else if Self.isMissingRecordZoneError(
                 error, zoneID: Self.locationZoneID
             ) {
                 verifiedLocationSetup = nil
@@ -5842,6 +6069,12 @@ final class CloudSyncService: ObservableObject {
                    pages.inFlightPage?.isCompleted == true {
                     pages.inFlightPage = nil
                 }
+                if Self.isUserDeletedRecordZoneError(
+                    error,
+                    zoneID: Self.locationZoneID
+                ) {
+                    recordUserDeletedLocationZone(accountScope: accountScope)
+                }
                 if Self.retryAfterInterval(for: error) != nil {
                     throw error
                 }
@@ -5854,6 +6087,10 @@ final class CloudSyncService: ObservableObject {
                 ) {
                     verifiedLocationSetup = nil
                     discardPendingRemoteChangePages()
+                    if readOnlyStorageModePull {
+                        volatileCloudChangeTokenDataByAccountScope[accountScope] = nil
+                        return
+                    }
                     throw SyncIntegrityError.previouslyEstablishedZoneMissing
                 }
                 throw error

@@ -1,6 +1,8 @@
 import Foundation
+#if SHUTTERMAP_APPSTORE
 import OSLog
 import StoreKit
+#endif
 
 /// This boundary is populated only after StoreKit has verified the transaction.
 /// An empty account snapshot is deliberately not a refund observation.
@@ -20,6 +22,7 @@ struct LifetimePurchaseObservation: Sendable {
         self.isRevoked = isRevoked
     }
 
+    #if SHUTTERMAP_APPSTORE
     @MainActor
     init?(verified transaction: Transaction) {
         guard transaction.appBundleID == PurchaseManager.expectedBundleID,
@@ -30,6 +33,7 @@ struct LifetimePurchaseObservation: Sendable {
                   environment: transaction.environment.rawValue,
                   isRevoked: transaction.revocationDate != nil)
     }
+    #endif
 }
 
 struct LifetimePurchaseSnapshot: Sendable {
@@ -64,6 +68,7 @@ struct LifetimePurchaseSnapshot: Sendable {
 
     @MainActor
     static func current() async -> Self {
+        #if SHUTTERMAP_APPSTORE
         var current: [LifetimePurchaseObservation] = []
         var hasUnverifiedLifetimeTransaction = false
         for await result in Transaction.currentEntitlements {
@@ -94,8 +99,12 @@ struct LifetimePurchaseSnapshot: Sendable {
         var snapshot = Self(current: current, latest: latest)
         snapshot.hasUnverifiedLifetimeTransaction = hasUnverifiedLifetimeTransaction
         return snapshot
+        #else
+        return Self()
+        #endif
     }
 
+    #if SHUTTERMAP_APPSTORE
     private static func logUnverifiedPurchase(_ error: VerificationResult<Transaction>.VerificationError) {
         let category: String
         switch error {
@@ -111,5 +120,6 @@ struct LifetimePurchaseSnapshot: Sendable {
         Logger(subsystem: AppIdentity.namespace, category: "Purchases")
             .notice("Purchase transaction unverified: \(category, privacy: .public)")
     }
+    #endif
 }
 

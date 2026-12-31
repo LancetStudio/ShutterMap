@@ -474,7 +474,8 @@ final class TrackStore: ObservableObject {
                 Self.initialUnboundStagingFilename
             )
             fileURL = initialURL
-            if FileManager.default.fileExists(atPath: initialURL.path) {
+            if FileManager.default.fileExists(atPath: initialURL.path)
+                || LocationPointDatabase.hasPendingRecoveryArtifacts(for: initialURL) {
                 do {
                     points = try readPoints(from: initialURL)
                 } catch {
@@ -2855,6 +2856,13 @@ final class TrackStore: ObservableObject {
         where retainedStore.standardizedFileURL != fileURL.standardizedFileURL {
             try removeStorage(at: retainedStore)
         }
+        let localHistoryBackupsDir = baseURL.appendingPathComponent(
+            Self.localHistoryBackupsDirectoryName,
+            isDirectory: true
+        )
+        if FileManager.default.fileExists(atPath: localHistoryBackupsDir.path) {
+            try FileManager.default.removeItem(at: localHistoryBackupsDir)
+        }
 
         // An interrupted v1 directory migration can leave a full, readable
         // duplicate in the sibling legacy/active directory. Restrict
@@ -2873,6 +2881,13 @@ final class TrackStore: ObservableObject {
 
         for siblingStore in try locationStoreURLs(in: sibling) {
             try removeStorage(at: siblingStore)
+        }
+        let siblingHistoryBackupsDir = sibling.appendingPathComponent(
+            Self.localHistoryBackupsDirectoryName,
+            isDirectory: true
+        )
+        if FileManager.default.fileExists(atPath: siblingHistoryBackupsDir.path) {
+            try FileManager.default.removeItem(at: siblingHistoryBackupsDir)
         }
     }
 
@@ -3022,8 +3037,17 @@ final class TrackStore: ObservableObject {
             }
             if stem == "locations-local" {
                 if newMode == .localOnly {
-                    if let matchedSQLiteURL { sqliteByStem[stem] = matchedSQLiteURL }
-                    if let matchedJSONURL { jsonByStem[stem] = matchedJSONURL }
+                    let isLoadedInitialUnboundInstall =
+                        fileURL.lastPathComponent == Self.initialUnboundStagingFilename
+                        && lastKnownCloudAccountScope == nil
+                        && !points.isEmpty
+                        && !LocationPointDatabase.hasPendingRecoveryArtifacts(
+                            for: localOnlyFileURL
+                        )
+                    if !isLoadedInitialUnboundInstall {
+                        if let matchedSQLiteURL { sqliteByStem[stem] = matchedSQLiteURL }
+                        if let matchedJSONURL { jsonByStem[stem] = matchedJSONURL }
+                    }
                 }
                 continue
             }
@@ -3101,10 +3125,17 @@ final class TrackStore: ObservableObject {
                 pendingPoint.needsUpload = true
                 return pendingPoint
             }
-            destination = Self.makeStagingFileURL(
-                in: baseURL,
-                accountScopeHint: nil
-            )
+            if lastKnownCloudAccountScope == nil,
+               !Self.hasAnyEstablishedCloudAccountStore(in: baseURL) {
+                destination = baseURL.appendingPathComponent(
+                    Self.initialUnboundStagingFilename
+                )
+            } else {
+                destination = Self.makeStagingFileURL(
+                    in: baseURL,
+                    accountScopeHint: nil
+                )
+            }
         } else {
             normalized = points
             destination = fileURL
@@ -3263,6 +3294,8 @@ final class TrackStore: ObservableObject {
     }
 
     private static let initialUnboundStagingFilename = "locations-staging-initial.sqlite"
+    private static let localHistoryBackupsDirectoryName = "LocalHistoryBackups"
+    private static let maximumLocalHistoryBackups = 10
 
     private static func hasAnyEstablishedCloudAccountStore(in directory: URL) -> Bool {
         guard let entries = try? FileManager.default.contentsOfDirectory(
@@ -3275,9 +3308,18 @@ final class TrackStore: ObservableObject {
         for entry in entries {
             let name = entry.lastPathComponent
             if name == "locations.json" { return true }
-            let stem = entry.deletingPathExtension().lastPathComponent
+            guard name.hasPrefix("locations-") else { continue }
+            let stem: String
+            if let range = name.range(of: ".sqlite") {
+                stem = String(name[..<range.lowerBound])
+            } else if name.hasSuffix(".json") {
+                stem = String(name.dropLast(".json".count))
+            } else {
+                stem = entry.deletingPathExtension().lastPathComponent
+            }
             if stem.hasPrefix("locations-staging-") {
-                if stagingAccountScopeHint(from: entry) != nil { return true }
+                let normalizedSQLiteURL = directory.appendingPathComponent(stem + ".sqlite")
+                if stagingAccountScopeHint(from: normalizedSQLiteURL) != nil { return true }
                 if stem.hasPrefix("locations-staging-unbound-") { return true }
             } else if stem.hasPrefix("locations-"),
                       stem != "locations-local",
@@ -3289,9 +3331,14 @@ final class TrackStore: ObservableObject {
     }
 
     private func archiveDisplacedLocalOnlyBackup(previousPoints: [LocationPoint]) throws {
-        let backupsDir = baseURL.appendingPathComponent("LocalHistoryBackups", isDirectory: true)
+        let backupsDir = baseURL.appendingPathComponent(
+            Self.localHistoryBackupsDirectoryName,
+            isDirectory: true
+        )
         try FileManager.default.createDirectory(at: backupsDir, withIntermediateDirectories: true)
-        let stamp = ISO8601DateFormatter().string(from: Date())
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let stamp = formatter.string(from: Date())
             .replacingOccurrences(of: ":", with: "-")
         let shortID = String(UUID().uuidString.prefix(8)).lowercased()
         let backupURL = backupsDir.appendingPathComponent(
@@ -3303,6 +3350,46 @@ final class TrackStore: ObservableObject {
             preservingPointIdentifiers: true
         )
         try Data(gpx.utf8).write(to: backupURL, options: .atomic)
+        pruneExcessLocalHistoryBackups(
+            in: backupsDir,
+            keepingMostRecent: Self.maximumLocalHistoryBackups,
+            preserving: backupURL
+        )
+    }
+
+    private func pruneExcessLocalHistoryBackups(
+        in backupsDir: URL,
+        keepingMostRecent limit: Int,
+        preserving newestURL: URL
+    ) {
+        guard limit > 0,
+              let entries = try? FileManager.default.contentsOfDirectory(
+                  at: backupsDir,
+                  includingPropertiesForKeys: [.contentModificationDateKey, .creationDateKey],
+                  options: [.skipsHiddenFiles]
+              ) else {
+            return
+        }
+        let newestPath = newestURL.standardizedFileURL.path
+        let existing = entries.filter { url in
+            let name = url.lastPathComponent
+            return name.hasPrefix("locations-local-backup-")
+                && url.pathExtension == "gpx"
+                && url.standardizedFileURL.path != newestPath
+        }
+        let maxRetainedExisting = max(0, limit - 1)
+        guard existing.count > maxRetainedExisting else { return }
+        let sorted = existing.sorted { lhs, rhs in
+            let lhsValues = try? lhs.resourceValues(forKeys: [.contentModificationDateKey, .creationDateKey])
+            let rhsValues = try? rhs.resourceValues(forKeys: [.contentModificationDateKey, .creationDateKey])
+            let lhsDate = lhsValues?.contentModificationDate ?? lhsValues?.creationDate ?? .distantPast
+            let rhsDate = rhsValues?.contentModificationDate ?? rhsValues?.creationDate ?? .distantPast
+            if lhsDate != rhsDate { return lhsDate > rhsDate }
+            return lhs.lastPathComponent > rhs.lastPathComponent
+        }
+        for obsolete in sorted.dropFirst(maxRetainedExisting) {
+            try? FileManager.default.removeItem(at: obsolete)
+        }
     }
 
     private static func makeStagingFileURL(
@@ -3444,6 +3531,7 @@ final class TrackStore: ObservableObject {
         if url.pathExtension == "sqlite" {
             let legacyJSON = url.deletingPathExtension().appendingPathExtension("json")
             let databaseExisted = FileManager.default.fileExists(atPath: url.path)
+                || LocationPointDatabase.hasPendingRecoveryArtifacts(for: url)
             let legacyExists = FileManager.default.fileExists(atPath: legacyJSON.path)
             let initialMigration: [LocationPoint]? = if !databaseExisted && legacyExists {
                 try decodeJSONPoints(from: legacyJSON)

@@ -36,7 +36,7 @@ ShutterMap 是适用于 iPhone、iPad 和 Mac 的原生 SwiftUI 摄影定位与�
 ## 版本渠道说明
 
 - **GitHub 开源社区版（默认 `SHUTTERMAP_CHANNEL=github`）**：基于 GNU GPLv3 开源，免费开放全部功能，无试用期限制、不触发 StoreKit 付费弹窗；使用公开默认命名空间 `org.shuttermap.ShutterMap`，可直接由源码编译与测试。
-  - [下载 ShutterMap 1.2.38（macOS 通用无签名 DMG）](https://github.com/LancetStudio/ShutterMap/releases/download/v1.2.38/ShutterMap-1.2.38-macOS-universal-unsigned.dmg) · [SHA-256 校验值](https://github.com/LancetStudio/ShutterMap/releases/download/v1.2.38/SHA256SUMS.txt)
+  - [下载 ShutterMap 1.2.39（macOS 通用无签名 DMG）](https://github.com/LancetStudio/ShutterMap/releases/download/v1.2.39/ShutterMap-1.2.39-macOS-universal-unsigned.dmg) · [SHA-256 校验值](https://github.com/LancetStudio/ShutterMap/releases/download/v1.2.39/SHA256SUMS.txt)
 - **App Store 官方发行版**：由唯一著作权人 Lancet Studio 正式签名上架 iPhone、iPad 与 Mac，提供官方自动更新、开箱即用的 Apple iCloud 私有云同步与 14 天全功能免费试用（不自动续费）+ 一次性永久买断，支持恢复购买。
 
 ---

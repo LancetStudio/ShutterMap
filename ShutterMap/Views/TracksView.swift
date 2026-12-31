@@ -4749,6 +4749,11 @@ struct DayTrackRenderPlan: @unchecked Sendable {
         }
     }
 
+    struct DisplayPolylineRun: Identifiable, @unchecked Sendable {
+        let id: Int
+        let coordinates: [CLLocationCoordinate2D]
+    }
+
     struct TimedSegment: Identifiable, @unchecked Sendable {
         let id: Int
         let coordinates: [CLLocationCoordinate2D]
@@ -4765,6 +4770,7 @@ struct DayTrackRenderPlan: @unchecked Sendable {
     let lastTimestamp: Date?
     let displayCoordinates: [CLLocationCoordinate2D]
     let displayPolylines: [[CLLocationCoordinate2D]]
+    let displayPolylineRuns: [DisplayPolylineRun]
     let fallbackColoredSegments: [TimedSegment]
     let timedSegments: [TimedSegment]
     let renderedPoints: [RenderedPoint]
@@ -4812,9 +4818,17 @@ struct DayTrackRenderPlan: @unchecked Sendable {
         firstTimestamp = track.chronologicalPoints.first?.timestamp
         lastTimestamp = track.chronologicalPoints.last?.timestamp
         displayCoordinates = coordinates
-        displayPolylines = Self.continuousDisplayRuns(sampledRenderedPoints)
+        let polylineRuns = Self.continuousDisplayRuns(sampledRenderedPoints)
             .filter { $0.count > 1 }
-            .map { $0.map(\.displayCoordinate) }
+            .compactMap { run -> DisplayPolylineRun? in
+                guard let first = run.first else { return nil }
+                return DisplayPolylineRun(
+                    id: first.displayRunID,
+                    coordinates: run.map(\.displayCoordinate)
+                )
+            }
+        displayPolylineRuns = polylineRuns
+        displayPolylines = polylineRuns.map(\.coordinates)
         let segmentLayout = Self.makeTimedSegments(
             points: sampledRenderedPoints,
             coordinates: coordinates
@@ -4836,6 +4850,7 @@ struct DayTrackRenderPlan: @unchecked Sendable {
         lastTimestamp = nil
         displayCoordinates = []
         displayPolylines = []
+        displayPolylineRuns = []
         fallbackColoredSegments = []
         timedSegments = []
         renderedPoints = []
@@ -5187,8 +5202,8 @@ struct DayTrackMapView: View {
         GeometryReader { geometry in
             let overlayAdjustment = reservedRegionAdjustment(in: geometry)
             Map(position: $cameraPosition) {
-                ForEach(renderPlan.displayPolylines.indices, id: \.self) { index in
-                    MapPolyline(coordinates: renderPlan.displayPolylines[index])
+                ForEach(renderPlan.displayPolylineRuns) { run in
+                    MapPolyline(coordinates: run.coordinates)
                         .stroke(
                             .white.opacity(0.82),
                             style: StrokeStyle(
@@ -5487,14 +5502,17 @@ struct DayTrackMapView: View {
         return showsLabel ? L10n.format("记录时间 %@", time) : time
     }
 
-    private func selectPoint(at index: Int) {
-        guard renderPlan.renderedPoints.indices.contains(index) else { return }
-        let target = renderPlan.renderedPoints[index]
+    private func selectPoint(_ target: DayTrackRenderPlan.RenderedPoint) {
         withAnimation(accessibilityReduceMotion ? nil : .easeInOut(duration: 0.25)) {
             pointSelection.select(target.id, orderedPointIDs: renderPlan.renderedPoints.map(\.id))
             isPointDetailPresented = true
             focusMap(on: target)
         }
+    }
+
+    private func selectPoint(at index: Int) {
+        guard renderPlan.renderedPoints.indices.contains(index) else { return }
+        selectPoint(renderPlan.renderedPoints[index])
     }
 
     @ViewBuilder
@@ -5637,11 +5655,11 @@ struct DayTrackMapView: View {
             }
 
             #if os(iOS)
-            Picker("选择地点序号", selection: selectedPointIndexBinding) {
-                ForEach(renderPlan.renderedPoints.indices, id: \.self) { index in
-                    Text("\(index + 1)/\(renderPlan.renderedPoints.count)")
+            Picker("选择地点序号", selection: selectedPointIDBinding) {
+                ForEach(renderPlan.renderedPoints) { point in
+                    Text("\(point.sequenceIndex + 1)/\(renderPlan.renderedPoints.count)")
                         .monospacedDigit()
-                        .tag(index)
+                        .tag(Optional(point.id))
                 }
             }
             .labelsHidden()
@@ -5661,15 +5679,15 @@ struct DayTrackMapView: View {
         ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 LazyVStack(spacing: 0) {
-                    ForEach(renderPlan.renderedPoints.indices, id: \.self) { index in
-                        let isSelected = selectedPoint?.sequenceIndex == index
+                    ForEach(renderPlan.renderedPoints) { point in
+                        let isSelected = selectedPoint?.id == point.id
                         Button {
-                            selectPoint(at: index)
+                            selectPoint(point)
                             withAnimation(accessibilityReduceMotion ? nil : .snappy(duration: 0.2)) {
-                                proxy.scrollTo(index, anchor: .center)
+                                proxy.scrollTo(point.id, anchor: .center)
                             }
                         } label: {
-                            Text("\(index + 1)/\(renderPlan.renderedPoints.count)")
+                            Text("\(point.sequenceIndex + 1)/\(renderPlan.renderedPoints.count)")
                                 .font(.body.weight(isSelected ? .semibold : .regular))
                                 .monospacedDigit()
                                 .foregroundStyle(isSelected ? .white : .primary)
@@ -5680,7 +5698,7 @@ struct DayTrackMapView: View {
                                 )
                         }
                         .buttonStyle(.plain)
-                        .id(index)
+                        .id(point.id)
                     }
                 }
                 .padding(.vertical, 72)
@@ -5695,25 +5713,27 @@ struct DayTrackMapView: View {
                 )
             }
             .onAppear {
-                proxy.scrollTo(selectedPoint?.sequenceIndex ?? 0, anchor: .center)
+                if let targetID = selectedPoint?.id ?? renderPlan.renderedPoints.first?.id {
+                    proxy.scrollTo(targetID, anchor: .center)
+                }
             }
-            .onChange(of: selectedPoint?.sequenceIndex) { _, index in
-                guard let index else { return }
+            .onChange(of: selectedPoint?.id) { _, id in
+                guard let id else { return }
                 withAnimation(accessibilityReduceMotion ? nil : .snappy(duration: 0.2)) {
-                    proxy.scrollTo(index, anchor: .center)
+                    proxy.scrollTo(id, anchor: .center)
                 }
             }
         }
     }
     #endif
 
-    private var selectedPointIndexBinding: Binding<Int> {
+    private var selectedPointIDBinding: Binding<UUID?> {
         Binding(
-            get: {
-                guard let selectedPoint else { return 0 }
-                return selectedPoint.sequenceIndex
-            },
-            set: { selectPoint(at: $0) }
+            get: { selectedPoint?.id },
+            set: { id in
+                guard let id, let target = renderPlan.renderedPointByID[id] else { return }
+                selectPoint(target)
+            }
         )
     }
 

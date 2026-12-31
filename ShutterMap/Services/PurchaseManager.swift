@@ -2,7 +2,18 @@ import Combine
 import Foundation
 import OSLog
 import Security
+#if SHUTTERMAP_APPSTORE
 import StoreKit
+#endif
+
+#if SHUTTERMAP_APPSTORE
+typealias PurchaseStoreProduct = Product
+#else
+struct PurchaseStoreProduct: Sendable {
+    let id: String
+    let displayPrice: String
+}
+#endif
 
 /// Only StoreKit's verified product transactions cross this boundary.
 /// Purchase and restoration use Apple StoreKit without an additional activation service.
@@ -10,13 +21,18 @@ import StoreKit
 struct PurchaseStoreClient {
     var synchronize: () async throws -> Void
     var lifetimeSnapshot: () async -> LifetimePurchaseSnapshot
-    var products: ([String]) async throws -> [Product] = {
+    #if SHUTTERMAP_APPSTORE
+    var products: ([String]) async throws -> [PurchaseStoreProduct] = {
         try await Product.products(for: $0)
     }
+    #else
+    var products: ([String]) async throws -> [PurchaseStoreProduct] = { _ in [] }
+    #endif
     var storefrontUpdates: () -> AsyncStream<Void> = { AsyncStream { $0.finish() } }
     var verifiedAppEnvironment: (@MainActor () async -> String?)?
 
     static var live: PurchaseStoreClient {
+        #if SHUTTERMAP_APPSTORE
         .init(synchronize: { try await AppStore.sync() },
               lifetimeSnapshot: { await LifetimePurchaseSnapshot.current() },
               storefrontUpdates: {
@@ -36,6 +52,13 @@ struct PurchaseStoreClient {
                         app.bundleID == PurchaseManager.expectedBundleID else { return nil }
                   return app.environment.rawValue
               })
+        #else
+        .init(synchronize: {},
+              lifetimeSnapshot: { .init() },
+              products: { _ in [] },
+              storefrontUpdates: { AsyncStream { $0.finish() } },
+              verifiedAppEnvironment: nil)
+        #endif
     }
 }
 
@@ -113,11 +136,15 @@ private enum PurchaseRecoveryDeadline {
 enum PurchaseRecoveryErrorPolicy {
     static func isCancellation(_ error: Error) -> Bool {
         if error is CancellationError { return true }
+        #if SHUTTERMAP_APPSTORE
         if let storeError = error as? StoreKitError,
            case .userCancelled = storeError { return true }
         let nsError = error as NSError
         return nsError.domain == SKErrorDomain
             && nsError.code == SKError.paymentCancelled.rawValue
+        #else
+        return false
+        #endif
     }
 }
 
@@ -153,7 +180,7 @@ final class PurchaseManager: ObservableObject {
     nonisolated static let maximumTrialExpirySleep: TimeInterval = 24 * 60 * 60
 
     @Published private(set) var accessState: PurchaseAccessState = .locked
-    @Published private(set) var products: [Product] = []
+    @Published private(set) var products: [PurchaseStoreProduct] = []
     @Published private(set) var isLoading = false
     @Published private(set) var isLoadingProducts = false
     @Published private(set) var isReady = false
@@ -208,12 +235,7 @@ final class PurchaseManager: ObservableObject {
         recoveryRequestTimeout = 30
         openUnlockStore = InstallationPurchaseStore.live
         hasRecoverableInstallation = { InstallationPurchaseStore.hasRecoverableInstallation() }
-        if !Self.isAppStoreChannel {
-            accessState = .lifetime
-            isReady = true
-            isAccessResolved = true
-            return
-        }
+        #if SHUTTERMAP_APPSTORE
         unlockStore = try? openUnlockStore(nil, false)
         retained = (try? unlockStore?.load()) ?? InstallationPurchaseRecord()
         recomputePurchaseAccess(now: Date())
@@ -230,6 +252,11 @@ final class PurchaseManager: ObservableObject {
         }
         observeStorefrontChanges()
         observeExternalTrialChanges()
+        #else
+        accessState = .lifetime
+        isReady = true
+        isAccessResolved = true
+        #endif
     }
 
     #if DEBUG
@@ -417,7 +444,7 @@ final class PurchaseManager: ObservableObject {
         }
     }
     var displayedMessage: String? { message ?? productLoadMessage }
-    var lifetimeProduct: Product? { products.first { $0.id == Self.lifetimeProductID } }
+    var lifetimeProduct: PurchaseStoreProduct? { products.first { $0.id == Self.lifetimeProductID } }
     var lifetimeButtonTitle: String {
         guard let lifetimeProduct else { return L10n.text("永久解锁") }
         return L10n.format("永久解锁 · %@", lifetimeProduct.displayPrice)
@@ -847,6 +874,7 @@ final class PurchaseManager: ObservableObject {
             return
         }
 
+        #if SHUTTERMAP_APPSTORE
         do {
             switch try await product.purchase() {
             case .success(let verification):
@@ -880,6 +908,9 @@ final class PurchaseManager: ObservableObject {
         } catch {
             feedback = .notice(L10n.text("购买失败，请稍后重试。"))
         }
+        #else
+        feedback = .notice(L10n.text("该购买项目暂不可用，请稍后重试。"))
+        #endif
 
         isLoading = false
     }

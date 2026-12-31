@@ -5950,4 +5950,1011 @@ extension GPXAuditRegressionTests {
         let recovered = try GPXImporter.points(from: Data(contentsOf: backups[0]), preservingPointIdentifiers: true)
         XCTAssertEqual(recovered.map(\.id), [localOnlyPoint.id])
     }
+
+    @MainActor
+    func testICloudOnlyModeSwitchSucceedsWhenCustomZoneMissingOrDeletedWhileMergingLegacyPoints() async throws {
+        let cases: [(CKError.Code, Bool)] = [
+            (.zoneNotFound, false),
+            (.zoneNotFound, true),
+            (.userDeletedZone, false),
+            (.userDeletedZone, true)
+        ]
+        for (errorCode, throwsFromRecordsLookup) in cases {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ShutterMap-MissingZoneExit-\(UUID().uuidString)", isDirectory: true)
+            let suiteName = "ShutterMap.MissingZoneExit.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+            defaults.set(LocationStorageMode.iCloudOnly.rawValue, forKey: LocationStorageMode.defaultsKey)
+            defer {
+                defaults.removePersistentDomain(forName: suiteName)
+                try? FileManager.default.removeItem(at: directory)
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let legacyPoint = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_775_300_000),
+                latitude: 30.2741,
+                longitude: 120.1551,
+                altitude: 14,
+                horizontalAccuracy: 6,
+                source: .timedGPS,
+                needsUpload: false
+            )
+            let pendingPoint = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_775_300_600),
+                latitude: 31.2304,
+                longitude: 121.4737,
+                altitude: 10,
+                horizontalAccuracy: 5,
+                source: .timedGPS,
+                needsUpload: true
+            )
+            let backend = MissingZoneReadOnlyPullCloudBackend(
+                zoneFailure: CKError(errorCode),
+                throwsFromRecordsLookup: throwsFromRecordsLookup,
+                legacyPoints: [legacyPoint]
+            )
+            let store = TrackStore(storageDirectory: directory, defaults: defaults)
+            XCTAssertTrue(store.append(pendingPoint))
+            let settings = AppSettings(
+                defaults: defaults,
+                cloud: nil,
+                notificationCenter: NotificationCenter()
+            )
+            let service = CloudSyncService(
+                backend: backend,
+                store: store,
+                settings: settings,
+                defaults: defaults,
+                operationArbiter: ICloudOperationArbiter(),
+                enablesSystemSideEffects: false
+            )
+
+            let switched = await service.updateLocationStorageMode(.localOnly)
+            XCTAssertTrue(
+                switched,
+                "Switching .iCloudOnly -> .localOnly must succeed when custom zone returns \(errorCode) (throws=\(throwsFromRecordsLookup))"
+            )
+            XCTAssertEqual(settings.locationStorageMode, .localOnly)
+            XCTAssertEqual(store.storageMode, .localOnly)
+            XCTAssertEqual(Set(store.points.map(\.id)), Set([legacyPoint.id, pendingPoint.id]))
+            XCTAssertEqual(backend.modifyRecordCalls, 0)
+            XCTAssertEqual(backend.zoneSaveCalls, 0)
+        }
+
+        // Also verify .iCloudOnly -> .localAndICloud recovery succeeds when custom zone was deleted,
+        // while subsequent normal non-read-only sync still fails closed without recreating the zone.
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ShutterMap-MissingZoneRecovery-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = "ShutterMap.MissingZoneRecovery.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.set(LocationStorageMode.iCloudOnly.rawValue, forKey: LocationStorageMode.defaultsKey)
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let legacyPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_775_310_000),
+            latitude: 30.2741,
+            longitude: 120.1551,
+            altitude: 14,
+            horizontalAccuracy: 6,
+            source: .timedGPS,
+            needsUpload: false
+        )
+        let pendingPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_775_310_600),
+            latitude: 31.2304,
+            longitude: 121.4737,
+            altitude: 10,
+            horizontalAccuracy: 5,
+            source: .timedGPS,
+            needsUpload: true
+        )
+        let backend = MissingZoneReadOnlyPullCloudBackend(
+            zoneFailure: CKError(.userDeletedZone),
+            throwsFromRecordsLookup: false,
+            legacyPoints: [legacyPoint]
+        )
+        let store = TrackStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertTrue(store.append(pendingPoint))
+        let settings = AppSettings(
+            defaults: defaults,
+            cloud: nil,
+            notificationCenter: NotificationCenter()
+        )
+        let service = CloudSyncService(
+            backend: backend,
+            store: store,
+            settings: settings,
+            defaults: defaults,
+            operationArbiter: ICloudOperationArbiter(),
+            enablesSystemSideEffects: false
+        )
+
+        let recovered = await service.updateLocationStorageMode(.localAndICloud)
+        XCTAssertTrue(recovered)
+        XCTAssertEqual(settings.locationStorageMode, .localAndICloud)
+        XCTAssertEqual(store.storageMode, .localAndICloud)
+        XCTAssertEqual(Set(store.points.map(\.id)), Set([legacyPoint.id, pendingPoint.id]))
+        XCTAssertEqual(backend.zoneSaveCalls, 0)
+
+        let normalSync = await service.refreshNow()
+        XCTAssertFalse(normalSync, "Normal non-read-only sync must still fail closed on deleted zone")
+        XCTAssertEqual(backend.zoneSaveCalls, 0)
+    }
+
+    @MainActor
+    func testRemoveAllDeletesLocalHistoryBackupsAndArchiveCapsRetainedBackups() throws {
+        let parent = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ShutterMap-RemoveAllBackups-\(UUID().uuidString)", isDirectory: true)
+        let baseDir = parent.appendingPathComponent(AppIdentity.storageFolderName, isDirectory: true)
+        let suiteName = "ShutterMap.RemoveAllBackups.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.set(LocationStorageMode.localAndICloud.rawValue, forKey: LocationStorageMode.defaultsKey)
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: parent)
+        }
+        try FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
+
+        let account = TrackStore.accountScopeIdentifier(
+            containerIdentifier: "iCloud.org.shuttermap.ShutterMap",
+            userRecordName: "backup-cap-user"
+        )
+        let localURL = baseDir.appendingPathComponent("locations-local.sqlite")
+        let store = TrackStore(storageDirectory: baseDir, defaults: defaults)
+        _ = try store.bind(toCloudAccountScope: account)
+        let cloudPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_775_400_000),
+            latitude: 31.2304,
+            longitude: 121.4737,
+            horizontalAccuracy: 5,
+            source: .timedGPS,
+            needsUpload: false
+        )
+        try store.mergeRemote([cloudPoint], accountScope: account)
+
+        // Perform 12 switches that each displace a distinct local-only point; backup directory must cap at 10 files.
+        var lastDisplacedID = UUID()
+        for index in 0..<12 {
+            let displaced = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_775_410_000 + Double(index * 60)),
+                latitude: 30.2 + Double(index) * 0.001,
+                longitude: 120.1,
+                horizontalAccuracy: 6,
+                source: .timedGPS,
+                needsUpload: false
+            )
+            lastDisplacedID = displaced.id
+            try LocationPointDatabase(url: localURL).replaceAll(with: [displaced])
+            try store.setStorageMode(.localOnly)
+            try store.setStorageMode(.localAndICloud)
+            _ = try store.bind(toCloudAccountScope: account)
+        }
+
+        let backupsDir = baseDir.appendingPathComponent("LocalHistoryBackups", isDirectory: true)
+        let retainedBackups = try FileManager.default.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "gpx" }
+        XCTAssertEqual(retainedBackups.count, 10, "LocalHistoryBackups must be capped to the 10 most recent backups")
+        let recoveredIDs = try retainedBackups.flatMap {
+            try GPXImporter.points(from: Data(contentsOf: $0), preservingPointIdentifiers: true).map(\.id)
+        }
+        XCTAssertTrue(recoveredIDs.contains(lastDisplacedID), "Newest displaced backup must be retained")
+
+        // Also seed a sibling LocalHistoryBackups directory when sibling naming differs.
+        let siblingBackupsDir: URL?
+        if AppIdentity.storageFolderName != "ShutterMap" {
+            let dir = parent
+                .appendingPathComponent("ShutterMap", isDirectory: true)
+                .appendingPathComponent("LocalHistoryBackups", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try Data("<gpx/>".utf8).write(to: dir.appendingPathComponent("stale.gpx"), options: .atomic)
+            siblingBackupsDir = dir
+        } else {
+            siblingBackupsDir = nil
+        }
+
+        XCTAssertTrue(store.removeAll())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backupsDir.path),
+                       "removeAll() must delete LocalHistoryBackups")
+        if let siblingBackupsDir {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: siblingBackupsDir.path),
+                           "removeAll() must delete sibling LocalHistoryBackups")
+        }
+    }
+
+    @MainActor
+    func testInitialUnboundRecoveryArtifactsRecoverOnLaunchAndEstablishedSidecarsBlockReuse() throws {
+        // Part A: Interrupted recovery on locations-staging-initial.sqlite recovers on launch.
+        do {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ShutterMap-InitialRecovery-\(UUID().uuidString)", isDirectory: true)
+            let suiteName = "ShutterMap.InitialRecovery.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+            defaults.set(LocationStorageMode.localAndICloud.rawValue, forKey: LocationStorageMode.defaultsKey)
+            defer {
+                defaults.removePersistentDomain(forName: suiteName)
+                try? FileManager.default.removeItem(at: directory)
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let savedPoint = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_775_500_000),
+                latitude: 31.2304,
+                longitude: 121.4737,
+                horizontalAccuracy: 5,
+                source: .importedGPX
+            )
+            do {
+                let first = TrackStore(storageDirectory: directory, defaults: defaults)
+                XCTAssertTrue(first.append(savedPoint))
+            }
+            let initialURL = directory.appendingPathComponent("locations-staging-initial.sqlite")
+            try FileManager.default.moveItem(
+                at: initialURL,
+                to: URL(fileURLWithPath: initialURL.path + ".recovery-ready")
+            )
+            try? FileManager.default.removeItem(atPath: initialURL.path + "-wal")
+            try? FileManager.default.removeItem(atPath: initialURL.path + "-shm")
+            try Data("interrupted".utf8).write(
+                to: URL(fileURLWithPath: initialURL.path + ".recovery-in-progress"),
+                options: .atomic
+            )
+
+            let relaunched = TrackStore(storageDirectory: directory, defaults: defaults)
+            XCTAssertNil(relaunched.persistenceError)
+            XCTAssertEqual(relaunched.points.map(\.id), [savedPoint.id])
+            XCTAssertTrue(FileManager.default.fileExists(atPath: initialURL.path))
+        }
+
+        // Part B: Recovery / backup sidecars for an established cloud account store must prevent
+        // reusing locations-staging-initial.sqlite even without lastKnownCloudAccountScope.
+        for sidecarSuffix in [".sqlite.recovery-in-progress", ".sqlite.backup-1"] {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ShutterMap-EstablishedSidecar-\(UUID().uuidString)", isDirectory: true)
+            let suiteName = "ShutterMap.EstablishedSidecar.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+            defaults.set(LocationStorageMode.localAndICloud.rawValue, forKey: LocationStorageMode.defaultsKey)
+            defer {
+                defaults.removePersistentDomain(forName: suiteName)
+                try? FileManager.default.removeItem(at: directory)
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let initialPoint = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_775_510_000),
+                latitude: 31.2304,
+                longitude: 121.4737,
+                horizontalAccuracy: 5,
+                source: .importedGPX
+            )
+            let initialURL = directory.appendingPathComponent("locations-staging-initial.sqlite")
+            try LocationPointDatabase(url: initialURL).replaceAll(with: [initialPoint])
+
+            let account = TrackStore.accountScopeIdentifier(
+                containerIdentifier: "iCloud.org.shuttermap.ShutterMap",
+                userRecordName: "sidecar-account-user"
+            )
+            let sidecarURL = directory.appendingPathComponent("locations-\(account)\(sidecarSuffix)")
+            try Data("sidecar".utf8).write(to: sidecarURL, options: .atomic)
+
+            let relaunched = TrackStore(storageDirectory: directory, defaults: defaults)
+            XCTAssertTrue(
+                relaunched.points.isEmpty,
+                "Established cloud store sidecar \(sidecarSuffix) must prevent reusing locations-staging-initial.sqlite"
+            )
+            XCTAssertTrue(relaunched.requiresCloudAccountBindingBeforeStorageModeSwitch(to: .localOnly))
+        }
+    }
+
+    @MainActor
+    func testNeverBoundOfflineStorageModeRoundTripSurvivesRestartAndSwitchesBackToLocalOnly() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ShutterMap-NeverBoundRoundTrip-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = "ShutterMap.NeverBoundRoundTrip.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.set(LocationStorageMode.localAndICloud.rawValue, forKey: LocationStorageMode.defaultsKey)
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let point1 = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_775_600_000),
+            latitude: 31.2304,
+            longitude: 121.4737,
+            altitude: 12,
+            horizontalAccuracy: 5,
+            source: .importedGPX
+        )
+        let point2 = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_775_600_600),
+            latitude: 31.2404,
+            longitude: 121.4837,
+            altitude: 15,
+            horizontalAccuracy: 5,
+            source: .timedGPS
+        )
+
+        do {
+            let store = TrackStore(storageDirectory: directory, defaults: defaults)
+            XCTAssertNil(store.activeCloudAccountScope)
+            XCTAssertTrue(store.append(point1))
+
+            try store.setStorageMode(.localOnly)
+            defaults.set(LocationStorageMode.localOnly.rawValue, forKey: LocationStorageMode.defaultsKey)
+            XCTAssertEqual(store.points.map(\.id), [point1.id])
+
+            try store.setStorageMode(.localAndICloud)
+            defaults.set(LocationStorageMode.localAndICloud.rawValue, forKey: LocationStorageMode.defaultsKey)
+            XCTAssertEqual(store.points.map(\.id), [point1.id])
+        }
+
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertTrue(files.contains("locations-staging-initial.sqlite"),
+                      "Never-bound .localOnly -> .localAndICloud must reuse locations-staging-initial.sqlite")
+        XCTAssertFalse(files.contains { $0.hasPrefix("locations-staging-unbound-") },
+                       "Never-bound .localOnly -> .localAndICloud must not mint an orphaned unbound staging file")
+
+        // Relaunch offline: point1 must survive restart.
+        let relaunched = TrackStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertEqual(relaunched.storageMode, .localAndICloud)
+        XCTAssertNil(relaunched.activeCloudAccountScope)
+        XCTAssertEqual(relaunched.points.map(\.id), [point1.id])
+        XCTAssertTrue(relaunched.append(point2))
+
+        // Switching back to .localOnly offline must succeed and persist both points.
+        XCTAssertFalse(relaunched.requiresCloudAccountBindingBeforeStorageModeSwitch(to: .localOnly))
+        try relaunched.setStorageMode(.localOnly)
+        XCTAssertEqual(relaunched.storageMode, .localOnly)
+        XCTAssertEqual(relaunched.points.map(\.id), [point1.id, point2.id])
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: directory.appendingPathComponent("locations-staging-initial.sqlite").path
+        ))
+        let localDB = try LocationPointDatabase(url: directory.appendingPathComponent("locations-local.sqlite"))
+        XCTAssertEqual(try localDB.loadAll().map(\.id), [point1.id, point2.id])
+    }
+
+    @MainActor
+    func testReadOnlyModeSwitchPersistsUserDeletedZoneEvidenceAgainstLaterZoneNotFound() async throws {
+        // Verify BOTH metadata lookup (hasMetadataRecord) and incremental change pull
+        // (fetchIncrementalChanges) persist explicit userDeletedZone evidence during a
+        // read-only .iCloudOnly -> .localOnly switch, so a subsequent normal sync seeing
+        // .zoneNotFound (even after local scoped SQLite cache removal) refuses to recreate
+        // the zone or re-upload local tracks.
+        let deletionDeliveryCases: [(recordsFailure: CKError, changePageFailure: CKError, throwsFromRecordsLookup: Bool, label: String)] = [
+            (CKError(.userDeletedZone), CKError(.zoneNotFound), false, "hasMetadataRecordPerItem"),
+            (CKError(.userDeletedZone), CKError(.zoneNotFound), true, "hasMetadataRecordThrown"),
+            (CKError(.zoneNotFound), CKError(.userDeletedZone), false, "fetchIncrementalChanges")
+        ]
+
+        for testCase in deletionDeliveryCases {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ShutterMap-UserDeletedZonePersist-\(UUID().uuidString)", isDirectory: true)
+            let suiteName = "ShutterMap.UserDeletedZonePersist.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+            defaults.set(LocationStorageMode.iCloudOnly.rawValue, forKey: LocationStorageMode.defaultsKey)
+            defer {
+                defaults.removePersistentDomain(forName: suiteName)
+                try? FileManager.default.removeItem(at: directory)
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let legacyPoint = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_775_700_000),
+                latitude: 30.2741,
+                longitude: 120.1551,
+                altitude: 14,
+                horizontalAccuracy: 6,
+                source: .timedGPS,
+                needsUpload: false
+            )
+            let pendingPoint = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_775_700_600),
+                latitude: 31.2304,
+                longitude: 121.4737,
+                altitude: 10,
+                horizontalAccuracy: 5,
+                source: .timedGPS,
+                needsUpload: true
+            )
+            let userName = "deleted-zone-persist-\(testCase.label)"
+            let accountScope = TrackStore.accountScopeIdentifier(
+                containerIdentifier: CloudSyncService.cloudKitContainerIdentifier,
+                userRecordName: userName,
+                cloudEnvironment: CloudSyncService.cloudEnvironment
+            )
+            let backend = MutableZoneFailureCloudBackend(
+                userName: userName,
+                recordZonesFailure: CKError(.userDeletedZone),
+                recordsFailure: testCase.recordsFailure,
+                changePageFailure: testCase.changePageFailure,
+                throwsFromRecordsLookup: testCase.throwsFromRecordsLookup,
+                legacyPoints: [legacyPoint]
+            )
+            let store = TrackStore(storageDirectory: directory, defaults: defaults)
+            XCTAssertTrue(store.append(pendingPoint))
+            let settings = AppSettings(
+                defaults: defaults,
+                cloud: nil,
+                notificationCenter: NotificationCenter()
+            )
+            let service = CloudSyncService(
+                backend: backend,
+                store: store,
+                settings: settings,
+                defaults: defaults,
+                operationArbiter: ICloudOperationArbiter(),
+                enablesSystemSideEffects: false
+            )
+
+            // 1. Read-only exit from .iCloudOnly -> .localOnly must succeed cleanly.
+            let switchedToLocal = await service.updateLocationStorageMode(.localOnly)
+            XCTAssertTrue(switchedToLocal, "Read-only switch out must succeed (\(testCase.label))")
+            XCTAssertEqual(settings.locationStorageMode, .localOnly)
+            XCTAssertEqual(store.storageMode, .localOnly)
+            XCTAssertEqual(Set(store.points.map(\.id)), Set([legacyPoint.id, pendingPoint.id]))
+            XCTAssertEqual(backend.zoneSaveCalls, 0)
+            XCTAssertEqual(backend.modifyRecordCalls, 0)
+
+            // 2. Simulate cleared scoped SQLite cache (database + WAL/SHM + backup sidecars)
+            // + CloudKit now returning .zoneNotFound with no remote established-zone sentinel.
+            let scopedPrefix = "locations-\(accountScope).sqlite"
+            for item in (try? FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil
+            )) ?? [] where item.lastPathComponent.hasPrefix(scopedPrefix) {
+                try? FileManager.default.removeItem(at: item)
+            }
+            backend.recordZonesFailure = CKError(.zoneNotFound)
+            backend.recordsFailure = CKError(.zoneNotFound)
+            backend.changePageFailure = CKError(.zoneNotFound)
+
+            // 3. Switching back to iCloud and syncing must refuse to recreate the zone or re-upload.
+            let switchedBackToCloud = await service.updateLocationStorageMode(.localAndICloud)
+            XCTAssertTrue(switchedBackToCloud)
+            for _ in 0..<400 where service.hasActiveSync {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            XCTAssertFalse(service.hasActiveSync)
+            XCTAssertEqual(
+                backend.zoneSaveCalls,
+                0,
+                "Normal sync seeing .zoneNotFound must not recreate a previously user-deleted zone (\(testCase.label))"
+            )
+            XCTAssertEqual(
+                backend.modifyRecordCalls,
+                0,
+                "Normal sync seeing .zoneNotFound must not re-upload user-deleted local tracks (\(testCase.label))"
+            )
+            XCTAssertEqual(
+                service.status,
+                .unavailable(
+                    L10n.format(
+                        "同步失败：%@",
+                        L10n.text("检测到 iCloud 地点数据已被清除，已停止自动回传本地缓存")
+                    )
+                )
+            )
+
+            let repeatedNormalSync = await service.refreshNow()
+            XCTAssertFalse(repeatedNormalSync)
+            XCTAssertEqual(backend.zoneSaveCalls, 0)
+            XCTAssertEqual(backend.modifyRecordCalls, 0)
+
+            // 4. Another account scope sharing the same defaults must remain unaffected.
+            let otherDirectory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ShutterMap-OtherAccountFreshZone-\(UUID().uuidString)", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: otherDirectory) }
+            try FileManager.default.createDirectory(at: otherDirectory, withIntermediateDirectories: true)
+            let otherBackend = MutableZoneFailureCloudBackend(
+                userName: "brand-new-other-\(testCase.label)",
+                recordZonesFailure: nil,
+                recordsFailure: nil,
+                changePageFailure: nil,
+                legacyPoints: []
+            )
+            let otherStore = TrackStore(storageDirectory: otherDirectory, defaults: defaults)
+            let otherSettings = AppSettings(
+                defaults: defaults,
+                cloud: nil,
+                notificationCenter: NotificationCenter()
+            )
+            let otherService = CloudSyncService(
+                backend: otherBackend,
+                store: otherStore,
+                settings: otherSettings,
+                defaults: defaults,
+                operationArbiter: ICloudOperationArbiter(),
+                enablesSystemSideEffects: false
+            )
+            let otherSynced = await otherService.refreshNow()
+            XCTAssertTrue(otherSynced, "A different fresh account must not be blocked by another account's deleted zone")
+            XCTAssertEqual(otherBackend.zoneSaveCalls, 1)
+
+            // 5. If CloudKit later reports a live existing zone for the original account, sync resumes cleanly.
+            backend.zoneExists = true
+            backend.recordZonesFailure = nil
+            backend.recordsFailure = nil
+            backend.changePageFailure = nil
+            let recoveredOnLiveZone = await service.refreshNow()
+            XCTAssertTrue(recoveredOnLiveZone)
+            XCTAssertEqual(backend.zoneSaveCalls, 0)
+        }
+    }
+
+    @MainActor
+    func testStorageModeSwitchAbortsInsteadOfWritingEmptyLocalSnapshotWhenAccountChangesBeforeCommit() async throws {
+        for startingMode in [LocationStorageMode.iCloudOnly, .localAndICloud] {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ShutterMap-AccountChangeModeAbort-\(UUID().uuidString)", isDirectory: true)
+            let suiteName = "ShutterMap.AccountChangeModeAbort.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+            defaults.set(startingMode.rawValue, forKey: LocationStorageMode.defaultsKey)
+            defer {
+                defaults.removePersistentDomain(forName: suiteName)
+                try? FileManager.default.removeItem(at: directory)
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let accountAPoint1 = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_776_000_000),
+                latitude: 31.2304,
+                longitude: 121.4737,
+                altitude: 12,
+                horizontalAccuracy: 5,
+                source: .timedGPS,
+                needsUpload: false
+            )
+            let accountAPoint2 = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_776_000_600),
+                latitude: 31.2404,
+                longitude: 121.4837,
+                altitude: 15,
+                horizontalAccuracy: 6,
+                source: .timedGPS,
+                needsUpload: false
+            )
+            let accountBPoint = LocationPoint(
+                timestamp: Date(timeIntervalSince1970: 1_776_001_200),
+                latitude: 35.6762,
+                longitude: 139.6503,
+                altitude: 20,
+                horizontalAccuracy: 4,
+                source: .timedGPS,
+                needsUpload: false
+            )
+            let accountBScope = TrackStore.accountScopeIdentifier(
+                containerIdentifier: CloudSyncService.cloudKitContainerIdentifier,
+                userRecordName: "account-b",
+                cloudEnvironment: CloudSyncService.cloudEnvironment
+            )
+            let backend = SwitchableAccountCloudBackend(
+                currentUserRecordName: "account-a",
+                pointsByUser: [
+                    "account-a": [accountAPoint1, accountAPoint2],
+                    "account-b": [accountBPoint]
+                ]
+            )
+            let accountChangeCenter = NotificationCenter()
+            let arbiter = ICloudOperationArbiter(
+                accountChangeNotificationCenter: accountChangeCenter
+            )
+            let store = TrackStore(storageDirectory: directory, defaults: defaults)
+            let settings = AppSettings(
+                defaults: defaults,
+                cloud: nil,
+                notificationCenter: NotificationCenter()
+            )
+            let dailyGPX = DailyGPXExportService(
+                defaults: defaults,
+                settings: settings,
+                store: store,
+                localDirectoryOverride: directory.appendingPathComponent("GPX", isDirectory: true),
+                hasFullAccess: { false }
+            )
+            let service = CloudSyncService(
+                backend: backend,
+                store: store,
+                settings: settings,
+                defaults: defaults,
+                operationArbiter: arbiter,
+                enablesSystemSideEffects: false,
+                accountChangeNotificationCenter: accountChangeCenter
+            )
+
+            if startingMode == .localAndICloud {
+                let synced = await service.refreshNow()
+                XCTAssertTrue(synced)
+                XCTAssertEqual(
+                    Set(store.points.map(\.id)),
+                    Set([accountAPoint1.id, accountAPoint2.id])
+                )
+            }
+
+            let localURL = directory.appendingPathComponent("locations-local.sqlite")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: localURL.path))
+
+            var hookRan = false
+            service.beforeStorageModeCommitForTesting = { @MainActor in
+                hookRan = true
+                XCTAssertNotNil(store.activeCloudAccountScope)
+                XCTAssertEqual(
+                    Set(store.points.map(\.id)),
+                    Set([accountAPoint1.id, accountAPoint2.id]),
+                    "Cloud history must be loaded before GPX quiesce finishes (\(startingMode))"
+                )
+                backend.currentUserRecordName = "account-b"
+                accountChangeCenter.post(name: .CKAccountChanged, object: nil)
+                XCTAssertNil(store.activeCloudAccountScope)
+                XCTAssertTrue(store.points.isEmpty)
+            }
+
+            let switched = await service.updateLocationStorageMode(
+                .localOnly,
+                dailyGPX: dailyGPX
+            )
+            XCTAssertTrue(hookRan)
+            XCTAssertFalse(
+                switched,
+                "Account change between read-only pull and commit must abort \(startingMode) -> .localOnly"
+            )
+            XCTAssertEqual(settings.locationStorageMode, startingMode)
+            XCTAssertEqual(store.storageMode, startingMode)
+            XCTAssertFalse(
+                FileManager.default.fileExists(atPath: localURL.path),
+                "Aborted storage mode switch must not write an empty locations-local.sqlite (\(startingMode))"
+            )
+            XCTAssertEqual(
+                service.status,
+                .unavailable(
+                    L10n.format(
+                        "更改保存位置失败：%@",
+                        TrackStore.AccountScopeError.changed.localizedDescription
+                    )
+                )
+            )
+            XCTAssertTrue(
+                service.hasActiveSync,
+                "Aborting on account change must schedule re-sync for the replacement account"
+            )
+
+            // Confirm the GPX transition lane was released cleanly on abort.
+            let gpxLaneReleased = await dailyGPX.beginStorageModeTransition()
+            XCTAssertTrue(gpxLaneReleased)
+            dailyGPX.endStorageModeTransition()
+
+            // Let the scheduled re-sync worker finish binding and loading account B.
+            for _ in 0..<400 where service.hasActiveSync {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            XCTAssertFalse(service.hasActiveSync)
+            XCTAssertEqual(store.activeCloudAccountScope, accountBScope)
+            XCTAssertEqual(store.points.map(\.id), [accountBPoint.id])
+        }
+    }
+}
+
+private final class MutableZoneFailureCloudBackend: CloudSyncBackend {
+    let containerIdentifier = CloudSyncService.cloudKitContainerIdentifier
+    var userName: String
+    var recordZonesFailure: Error?
+    var recordsFailure: Error?
+    var changePageFailure: Error?
+    var throwsFromRecordsLookup: Bool
+    var zoneExists = false
+    let legacyRecords: [CKRecord]
+    private var savedRecordsByID: [CKRecord.ID: CKRecord] = [:]
+    private(set) var modifyRecordCalls = 0
+    private(set) var zoneSaveCalls = 0
+
+    init(
+        userName: String = "deleted-zone-persist-user",
+        recordZonesFailure: Error?,
+        recordsFailure: Error?,
+        changePageFailure: Error?,
+        throwsFromRecordsLookup: Bool = false,
+        legacyPoints: [LocationPoint]
+    ) {
+        self.userName = userName
+        self.recordZonesFailure = recordZonesFailure
+        self.recordsFailure = recordsFailure
+        self.changePageFailure = changePageFailure
+        self.throwsFromRecordsLookup = throwsFromRecordsLookup
+        self.legacyRecords = legacyPoints.map { point in
+            CloudSyncService.makeRecord(point, zoneID: CKRecordZone.default().zoneID)
+        }
+    }
+
+    func accountStatus() async throws -> CKAccountStatus { .available }
+    func userRecordName() async throws -> String { userName }
+
+    func records(for ids: [CKRecord.ID]) async throws -> [CKRecord.ID: Result<CKRecord, Error>] {
+        if throwsFromRecordsLookup,
+           let recordsFailure,
+           ids.contains(where: { $0.zoneID == CloudSyncService.locationZoneID }) {
+            throw recordsFailure
+        }
+        return Dictionary(uniqueKeysWithValues: ids.map { id in
+            if id.zoneID == CloudSyncService.locationZoneID, let recordsFailure {
+                return (id, .failure(recordsFailure))
+            }
+            if let existing = savedRecordsByID[id] {
+                return (id, .success(existing))
+            }
+            return (id, .failure(CKError(.unknownItem)))
+        })
+    }
+
+    func modifyRecords(
+        saving records: [CKRecord],
+        deleting ids: [CKRecord.ID],
+        savePolicy: CKModifyRecordsOperation.RecordSavePolicy,
+        atomically: Bool
+    ) async throws -> CloudSyncRecordSaveResults {
+        modifyRecordCalls += 1
+        for record in records {
+            savedRecordsByID[record.recordID] = record
+        }
+        return CloudSyncRecordSaveResults(saveResults:
+            Dictionary(uniqueKeysWithValues: records.map { ($0.recordID, .success($0)) })
+        )
+    }
+
+    func recordZones(for ids: [CKRecordZone.ID]) async throws -> [CKRecordZone.ID: Result<CKRecordZone, Error>] {
+        if let recordZonesFailure {
+            throw recordZonesFailure
+        }
+        return Dictionary(uniqueKeysWithValues: ids.map { id in
+            if id == CloudSyncService.locationZoneID && !zoneExists {
+                return (id, .failure(CKError(.zoneNotFound)))
+            }
+            return (id, .success(CKRecordZone(zoneID: id)))
+        })
+    }
+
+    func saveRecordZone(_ zone: CKRecordZone) async throws -> CloudSyncZoneSaveResults {
+        zoneSaveCalls += 1
+        if zone.zoneID == CloudSyncService.locationZoneID {
+            zoneExists = true
+            recordZonesFailure = nil
+            recordsFailure = nil
+            changePageFailure = nil
+        }
+        return CloudSyncZoneSaveResults(saveResults: [zone.zoneID: .success(zone)])
+    }
+
+    func isValidChangeTokenData(_ data: Data) -> Bool { true }
+
+    func changePage(since tokenData: Data?, limit: Int) async throws -> CloudSyncChangePage {
+        if let changePageFailure {
+            throw changePageFailure
+        }
+        return CloudSyncChangePage(
+            modificationResultsByID: [:],
+            deletions: [],
+            tokenData: Data("tok-\(userName)".utf8),
+            moreComing: false
+        )
+    }
+
+    func queryPage(
+        inZoneWith zoneID: CKRecordZone.ID?,
+        cursorData: Data?,
+        limit: Int
+    ) async throws -> CloudSyncQueryPage {
+        if let zoneID {
+            if let changePageFailure {
+                throw changePageFailure
+            }
+            guard zoneExists else {
+                throw CKError(.zoneNotFound)
+            }
+            let zoneRecords = savedRecordsByID.values.filter { $0.recordID.zoneID == zoneID }
+            return CloudSyncQueryPage(
+                matchResults: zoneRecords.map { ($0.recordID, .success($0)) },
+                cursorData: nil
+            )
+        }
+        return CloudSyncQueryPage(
+            matchResults: legacyRecords.map { ($0.recordID, .success($0)) },
+            cursorData: nil
+        )
+    }
+
+    func subscriptionConfiguration() async throws -> CloudSyncService.LocationSubscriptionConfiguration? {
+        CloudSyncService.requiredLocationSubscriptionConfiguration
+    }
+
+    func deleteSubscription() async throws {}
+    func saveSubscription() async throws {}
+}
+
+private final class SwitchableAccountCloudBackend: CloudSyncBackend {
+    let containerIdentifier = CloudSyncService.cloudKitContainerIdentifier
+    var currentUserRecordName: String
+    var pointsByUser: [String: [LocationPoint]]
+
+    init(
+        currentUserRecordName: String,
+        pointsByUser: [String: [LocationPoint]]
+    ) {
+        self.currentUserRecordName = currentUserRecordName
+        self.pointsByUser = pointsByUser
+    }
+
+    func accountStatus() async throws -> CKAccountStatus { .available }
+    func userRecordName() async throws -> String { currentUserRecordName }
+
+    func records(for ids: [CKRecord.ID]) async throws -> [CKRecord.ID: Result<CKRecord, Error>] {
+        Dictionary(uniqueKeysWithValues: ids.map { id in
+            if (id.zoneID == CloudSyncService.locationZoneID
+                    && id.recordName == CloudSyncService.legacyMigrationMarkerRecordName)
+                || (id.zoneID == CKRecordZone.default().zoneID
+                    && id.recordName == CloudSyncService.zoneEstablishedSentinelRecordName) {
+                return (id, .success(CKRecord(recordType: "LocationPoint", recordID: id)))
+            }
+            return (id, .failure(CKError(.unknownItem)))
+        })
+    }
+
+    func modifyRecords(
+        saving records: [CKRecord],
+        deleting ids: [CKRecord.ID],
+        savePolicy: CKModifyRecordsOperation.RecordSavePolicy,
+        atomically: Bool
+    ) async throws -> CloudSyncRecordSaveResults {
+        CloudSyncRecordSaveResults(saveResults:
+            Dictionary(uniqueKeysWithValues: records.map { ($0.recordID, .success($0)) })
+        )
+    }
+
+    func recordZones(for ids: [CKRecordZone.ID]) async throws -> [CKRecordZone.ID: Result<CKRecordZone, Error>] {
+        Dictionary(uniqueKeysWithValues: ids.map { id in
+            (id, .success(CKRecordZone(zoneID: id)))
+        })
+    }
+
+    func saveRecordZone(_ zone: CKRecordZone) async throws -> CloudSyncZoneSaveResults {
+        CloudSyncZoneSaveResults(saveResults: [zone.zoneID: .success(zone)])
+    }
+
+    func isValidChangeTokenData(_ data: Data) -> Bool { true }
+
+    func changePage(since tokenData: Data?, limit: Int) async throws -> CloudSyncChangePage {
+        let user = currentUserRecordName
+        let token = Data("token-\(user)".utf8)
+        if tokenData == token {
+            return CloudSyncChangePage(
+                modificationResultsByID: [:],
+                deletions: [],
+                tokenData: token,
+                moreComing: false
+            )
+        }
+        let records = (pointsByUser[user] ?? []).map { point in
+            CloudSyncService.makeRecord(point, zoneID: CloudSyncService.locationZoneID)
+        }
+        return CloudSyncChangePage(
+            modificationResultsByID: Dictionary(
+                uniqueKeysWithValues: records.map { ($0.recordID, .success($0)) }
+            ),
+            deletions: [],
+            tokenData: token,
+            moreComing: false
+        )
+    }
+
+    func queryPage(
+        inZoneWith zoneID: CKRecordZone.ID?,
+        cursorData: Data?,
+        limit: Int
+    ) async throws -> CloudSyncQueryPage {
+        CloudSyncQueryPage(matchResults: [], cursorData: nil)
+    }
+
+    func subscriptionConfiguration() async throws -> CloudSyncService.LocationSubscriptionConfiguration? {
+        CloudSyncService.requiredLocationSubscriptionConfiguration
+    }
+
+    func deleteSubscription() async throws {}
+    func saveSubscription() async throws {}
+}
+
+private final class MissingZoneReadOnlyPullCloudBackend: CloudSyncBackend {
+    let containerIdentifier = CloudSyncService.cloudKitContainerIdentifier
+    let zoneFailure: CKError
+    let throwsFromRecordsLookup: Bool
+    let legacyRecords: [CKRecord]
+    private(set) var modifyRecordCalls = 0
+    private(set) var zoneSaveCalls = 0
+
+    init(
+        zoneFailure: CKError,
+        throwsFromRecordsLookup: Bool,
+        legacyPoints: [LocationPoint]
+    ) {
+        self.zoneFailure = zoneFailure
+        self.throwsFromRecordsLookup = throwsFromRecordsLookup
+        self.legacyRecords = legacyPoints.map { point in
+            let id = CKRecord.ID(
+                recordName: point.id.uuidString,
+                zoneID: CKRecordZone.default().zoneID
+            )
+            let record = CKRecord(recordType: "LocationPoint", recordID: id)
+            record["timestamp"] = point.timestamp as CKRecordValue
+            record["latitude"] = point.latitude
+            record["longitude"] = point.longitude
+            record["altitude"] = point.altitude
+            record["accuracy"] = point.horizontalAccuracy
+            record["source"] = point.source.rawValue as CKRecordValue
+            return record
+        }
+    }
+
+    func accountStatus() async throws -> CKAccountStatus { .available }
+    func userRecordName() async throws -> String { "missing-zone-exit-user" }
+
+    func records(for ids: [CKRecord.ID]) async throws -> [CKRecord.ID: Result<CKRecord, Error>] {
+        if throwsFromRecordsLookup,
+           ids.contains(where: { $0.zoneID == CloudSyncService.locationZoneID }) {
+            throw zoneFailure
+        }
+        return Dictionary(uniqueKeysWithValues: ids.map { id in
+            if id.zoneID == CloudSyncService.locationZoneID {
+                return (id, .failure(zoneFailure))
+            }
+            return (id, .failure(CKError(.unknownItem)))
+        })
+    }
+
+    func modifyRecords(
+        saving records: [CKRecord],
+        deleting ids: [CKRecord.ID],
+        savePolicy: CKModifyRecordsOperation.RecordSavePolicy,
+        atomically: Bool
+    ) async throws -> CloudSyncRecordSaveResults {
+        modifyRecordCalls += 1
+        return CloudSyncRecordSaveResults(saveResults:
+            Dictionary(uniqueKeysWithValues: records.map { ($0.recordID, .success($0)) })
+        )
+    }
+
+    func recordZones(for ids: [CKRecordZone.ID]) async throws -> [CKRecordZone.ID: Result<CKRecordZone, Error>] {
+        throw zoneFailure
+    }
+
+    func saveRecordZone(_ zone: CKRecordZone) async throws -> CloudSyncZoneSaveResults {
+        zoneSaveCalls += 1
+        return CloudSyncZoneSaveResults(saveResults: [zone.zoneID: .success(zone)])
+    }
+
+    func isValidChangeTokenData(_ data: Data) -> Bool { true }
+
+    func changePage(since tokenData: Data?, limit: Int) async throws -> CloudSyncChangePage {
+        throw zoneFailure
+    }
+
+    func queryPage(
+        inZoneWith zoneID: CKRecordZone.ID?,
+        cursorData: Data?,
+        limit: Int
+    ) async throws -> CloudSyncQueryPage {
+        guard zoneID == nil else { throw zoneFailure }
+        return CloudSyncQueryPage(
+            matchResults: legacyRecords.map { ($0.recordID, .success($0)) },
+            cursorData: nil
+        )
+    }
+
+    func subscriptionConfiguration() async throws -> CloudSyncService.LocationSubscriptionConfiguration? {
+        nil
+    }
+
+    func deleteSubscription() async throws {}
+    func saveSubscription() async throws {}
 }

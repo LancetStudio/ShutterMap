@@ -1,7 +1,9 @@
 import Combine
 import Foundation
+#if SHUTTERMAP_APPSTORE
 import StoreKit
 import StoreKitTest
+#endif
 @testable import ShutterMap
 import XCTest
 
@@ -110,7 +112,7 @@ final class PurchaseAuditRegressionTests: XCTestCase {
 
     func testPreviouslyUnlockedLaunchDoesNotWaitForPassiveReadOrCatalog() async {
         let snapshotGate = PurchaseTestGate<LifetimePurchaseSnapshot>()
-        let catalogGate = PurchaseTestGate<[Product]>()
+        let catalogGate = PurchaseTestGate<[PurchaseStoreProduct]>()
         let snapshotStarted = expectation(description: "background ownership read started")
         let catalogStarted = expectation(description: "background catalog started")
         let snapshotFinished = expectation(description: "background ownership read finished")
@@ -485,7 +487,12 @@ final class PurchaseAuditRegressionTests: XCTestCase {
     }
 
     func testRestoreFailureAndCancellationPreservePreviouslyUnlockedAccess() async {
-        for error in [URLError(.notConnectedToInternet) as Error, StoreKitError.userCancelled] {
+        #if SHUTTERMAP_APPSTORE
+        let errors: [Error] = [URLError(.notConnectedToInternet), StoreKitError.userCancelled]
+        #else
+        let errors: [Error] = [URLError(.notConnectedToInternet), CancellationError()]
+        #endif
+        for error in errors {
             let manager = PurchaseManager(testing: .init(synchronize: { throw error }, lifetimeSnapshot: { XCTFail("Do not read after sync failure"); return .init() }))
             manager.receiveVerifiedTransactionForTesting(order())
             await manager.restorePurchases()
@@ -589,7 +596,7 @@ private final class PurchaseTestGate<Value: Sendable> {
     }
 }
 
-#if DEBUG
+#if DEBUG && SHUTTERMAP_APPSTORE
 /// Uses Xcode's local StoreKit session only; never charges or contacts a customer account.
 final class PurchaseStoreKitBoundaryTests: XCTestCase {
     @MainActor

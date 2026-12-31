@@ -129,7 +129,7 @@ final class LocationPointDatabase {
     )
     private static let maintenanceCoordinator = MaintenanceCoordinator()
     private static let rollingBackupQueue = DispatchQueue(
-        label: "studio.lancet.ShutterMap.location-backup",
+        label: AppIdentity.namespace + ".location-backup",
         qos: .utility
     )
     private static let rollingBackupInterval: TimeInterval = 24 * 60 * 60

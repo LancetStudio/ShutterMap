@@ -2631,6 +2631,11 @@ enum ISOVideoMetadataEditor {
         }
         return Data(data[(entry.payload + adobeXMPUUID.count)..<entry.end])
     }
+    private static func trimmedNestedXMPData(_ packet: Data) -> Data {
+        var xml = packet
+        while xml.last == 0 { xml.removeLast() }
+        return xml
+    }
     private static func parsedNestedXMP(from packet: Data) throws -> CGImageMetadata {
         guard !packet.isEmpty, packet.count <= 32 * 1024 * 1024 else {
             throw VideoXMPBox.Error.invalid
@@ -2640,8 +2645,7 @@ enum ISOVideoMetadataEditor {
         } catch {
             throw VideoXMPBox.Error.invalid
         }
-        var xml = packet
-        while xml.last == 0 { xml.removeLast() }
+        let xml = trimmedNestedXMPData(packet)
         guard !xml.isEmpty,
               let parsed = CGImageMetadataCreateFromXMPData(xml as CFData) else {
             throw VideoXMPBox.Error.invalid
@@ -2712,7 +2716,8 @@ enum ISOVideoMetadataEditor {
     }
     static func inspectNestedXMP(
         at url: URL,
-        clearScope: PhotoMetadataClearScope? = nil
+        clearScope: PhotoMetadataClearScope? = nil,
+        tolerateMalformedNonGPS: Bool = false
     ) throws -> NestedXMPInspection {
         let file = try FileHandle(forReadingFrom: url); defer { try? file.close() }
         let layoutInfo = try layout(file)
@@ -2732,6 +2737,30 @@ enum ISOVideoMetadataEditor {
             let packet = nestedXMPPacket(from: entry, in: movieData)
             if entry.kind == Data("uuid".utf8) {
                 nestedUUIDPackets.insert(packet)
+            }
+            if tolerateMalformedNonGPS {
+                let trimmed = trimmedNestedXMPData(packet)
+                guard !trimmed.isEmpty,
+                      let parsed = CGImageMetadataCreateFromXMPData(trimmed as CFData) else {
+                    return
+                }
+                let packetHasGPS = PhotoLocationMetadataRemoval.hasGPS(parsed)
+                if packetHasGPS { hasLocation = true }
+                if let metadata = try? parsedNestedXMP(from: packet) {
+                    packetCanonicalDigests.append(canonicalXMPDigest(for: metadata))
+                    if try PhotoLocationMetadataRemoval.hasWrittenInformation(properties: [:], metadata: metadata) {
+                        hasWrittenInformation = true
+                    }
+                    if !packetHasGPS {
+                        survivingScrubbedDigests.append(canonicalXMPDigest(for: metadata))
+                    }
+                }
+                if packetHasGPS, let clearScope,
+                   let scrubbedData = try scrubNestedXMP(packet, clearScope: clearScope) {
+                    let scrubbedMeta = try parsedNestedXMP(from: scrubbedData)
+                    survivingScrubbedDigests.append(canonicalXMPDigest(for: scrubbedMeta))
+                }
+                return
             }
             let metadata = try parsedNestedXMP(from: packet)
             packetCanonicalDigests.append(canonicalXMPDigest(for: metadata))
@@ -2972,11 +3001,21 @@ enum ISOVideoMetadataEditor {
         if let field = VideoWrittenMetadata.field(for: id), fields.contains(field) { return true }
         return false
     }
+    private enum NestedXMPMode {
+        case preserve
+        case scrubStaleLocation
+        case clear(PhotoMetadataClearScope)
+        case redactOnly
+
+        var stripsFreeBoxes: Bool {
+            if case .clear = self { return true }
+            return false
+        }
+    }
     private static func edit(_ data: Data, fields: Set<VideoWrittenMetadata.Field>, location: Bool,
                              additions: Data, twoDimensionalLocation: String? = nil,
                              trackMetadataOnly: Bool = false,
-                             nestedXMPClearScope: PhotoMetadataClearScope? = nil,
-                             redactNestedXMPOnly: Bool = false) throws -> (Data, [Range<Int>]) {
+                             nestedXMPMode: NestedXMPMode = .preserve) throws -> (Data, [Range<Int>]) {
         let movie = try children(data, from: 0, to: data.count)
         guard movie.count == 1, movie[0].kind == Data("moov".utf8) else { throw Failure.invalidContainer }
         var redactions: [Range<Int>] = []
@@ -2988,11 +3027,11 @@ enum ISOVideoMetadataEditor {
             try box(word(index), box(Data("data".utf8), word(1) + word(0) + Data(text.utf8)))
         }
         func rewrittenNestedXMP(_ entry: Box) throws -> Data? {
-            if redactNestedXMPOnly {
+            switch nestedXMPMode {
+            case .redactOnly:
                 redactions.append(entry.start..<entry.end)
                 return nil
-            }
-            if let clearScope = nestedXMPClearScope {
+            case .clear(let clearScope):
                 redactions.append(entry.start..<entry.end)
                 guard let scrubbed = try scrubNestedXMP(
                     nestedXMPPacket(from: entry, in: data),
@@ -3002,22 +3041,30 @@ enum ISOVideoMetadataEditor {
                     return try box(xmpBoxKind, scrubbed)
                 }
                 return try box(Data("uuid".utf8), adobeXMPUUID + scrubbed)
-            }
-            // During normal location re-tagging (`location == true, clearScope == nil`),
-            // scrub stale GPS from valid nested moov/udta/XMP_ packets so old and new
-            // coordinates never coexist, while tolerating unrelated malformed camera XMP.
-            if location,
-               let packet = try? nestedXMPPacket(from: entry, in: data),
-               let parsed = CGImageMetadataCreateFromXMPData(packet as CFData),
-               PhotoLocationMetadataRemoval.hasGPS(parsed) {
+            case .scrubStaleLocation:
+                // During normal location re-tagging (`location == true, clearScope == nil`),
+                // scrub stale GPS from valid nested moov/udta/XMP_ packets (including
+                // NUL-padded XML) so old and new coordinates never coexist, while
+                // tolerating unrelated malformed camera XMP and failing closed if
+                // scrubbing a GPS-bearing packet cannot preserve non-GPS metadata.
+                let packet = nestedXMPPacket(from: entry, in: data)
+                let trimmed = trimmedNestedXMPData(packet)
+                guard !trimmed.isEmpty,
+                      let parsed = CGImageMetadataCreateFromXMPData(trimmed as CFData),
+                      PhotoLocationMetadataRemoval.hasGPS(parsed) else {
+                    return Data(data[entry.start..<entry.end])
+                }
                 redactions.append(entry.start..<entry.end)
-                guard let scrubbed = try? scrubNestedXMP(packet, clearScope: .location) else { return nil }
+                guard let scrubbed = try scrubNestedXMP(packet, clearScope: .location) else {
+                    return nil
+                }
                 if entry.kind == xmpBoxKind {
                     return try box(xmpBoxKind, scrubbed)
                 }
                 return try box(Data("uuid".utf8), adobeXMPUUID + scrubbed)
+            case .preserve:
+                return Data(data[entry.start..<entry.end])
             }
-            return Data(data[entry.start..<entry.end])
         }
         func metadata(_ container: Box, movieLevel: Bool = false) throws -> Data {
             let prefix = try number(data, container.payload, 4) == 0 ? 4 : 0
@@ -3056,7 +3103,7 @@ enum ISOVideoMetadataEditor {
                     if let updated = try rewrittenNestedXMP(entry) { body.append(updated) }
                     continue
                 }
-                if nestedXMPClearScope != nil,
+                if nestedXMPMode.stripsFreeBoxes,
                    entry.kind == Data("free".utf8) || entry.kind == Data("skip".utf8) {
                     continue
                 }
@@ -3101,7 +3148,7 @@ enum ISOVideoMetadataEditor {
                     if let updated = try rewrittenNestedXMP(entry) { body.append(updated) }
                     continue
                 }
-                if nestedXMPClearScope != nil,
+                if nestedXMPMode.stripsFreeBoxes,
                    entry.kind == Data("free".utf8) || entry.kind == Data("skip".utf8) {
                     continue
                 }
@@ -3149,12 +3196,12 @@ enum ISOVideoMetadataEditor {
             for entry in try children(data, from: container.payload, to: container.end) {
                 if isNestedAdobeXMP(entry, in: data) {
                     if let updated = try rewrittenNestedXMP(entry) { body.append(updated) }
-                } else if nestedXMPClearScope != nil,
+                } else if nestedXMPMode.stripsFreeBoxes,
                           entry.kind == Data("free".utf8) || entry.kind == Data("skip".utf8) {
                     continue
                 } else if entry.kind == Data("udta".utf8) { body.append(try userData(entry, adding: Data())) }
                 else if entry.kind == Data("meta".utf8) { body.append(try metadata(entry)) }
-                else if nestedXMPClearScope != nil, pureTrackSubcontainers.contains(entry.kind) {
+                else if nestedXMPMode.stripsFreeBoxes, pureTrackSubcontainers.contains(entry.kind) {
                     body.append(try stripFreeFromPureContainer(entry))
                 } else { body.append(data[entry.start..<entry.end]) }
             }
@@ -3173,7 +3220,7 @@ enum ISOVideoMetadataEditor {
             else if !trackMetadataOnly, entry.kind == Data("meta".utf8) { body.append(try metadata(entry, movieLevel: true)) }
             else if entry.kind == Data("trak".utf8) { body.append(try track(entry)) }
             else if entry.kind == Data("free".utf8) || entry.kind == Data("skip".utf8),
-                    nestedXMPClearScope != nil || data[entry.payload..<entry.end].allSatisfy({ $0 == 0 }) {
+                    nestedXMPMode.stripsFreeBoxes || data[entry.payload..<entry.end].allSatisfy({ $0 == 0 }) {
                 // Reuse padding left by this editor on subsequent writes, and
                 // drop any free/skip space inside moov during privacy clears.
                 continue
@@ -3323,6 +3370,97 @@ enum ISOVideoMetadataEditor {
         }
         return try box(Data("moov".utf8), payload)
     }
+    private static func restoringMovieNestedXMP(_ target: Data, from source: Data) throws -> Data {
+        let targetMovies = try children(target, from: 0, to: target.count)
+        let sourceMovies = try children(source, from: 0, to: source.count)
+        guard targetMovies.count == 1, targetMovies[0].kind == Data("moov".utf8),
+              sourceMovies.count == 1, sourceMovies[0].kind == Data("moov".utf8) else {
+            throw Failure.invalidContainer
+        }
+        var directNestedXMP: [Data] = []
+        var udtaNestedXMP: [Data] = []
+        func collectFromMeta(_ container: Box, in data: Data) throws {
+            let prefix = try (container.end - container.payload >= 4
+                && number(data, container.payload, 4) == 0) ? 4 : 0
+            for entry in try children(data, from: container.payload + prefix, to: container.end)
+            where isNestedAdobeXMP(entry, in: data) {
+                udtaNestedXMP.append(Data(data[entry.start..<entry.end]))
+            }
+        }
+        for entry in try children(source, from: sourceMovies[0].payload, to: sourceMovies[0].end) {
+            if isNestedAdobeXMP(entry, in: source) {
+                directNestedXMP.append(Data(source[entry.start..<entry.end]))
+            } else if entry.kind == Data("udta".utf8) {
+                for child in try children(
+                    source,
+                    from: entry.payload,
+                    to: entry.end,
+                    allowsTrailingZeroTerminator: true
+                ) {
+                    if isNestedAdobeXMP(child, in: source) {
+                        udtaNestedXMP.append(Data(source[child.start..<child.end]))
+                    } else if child.kind == Data("meta".utf8) {
+                        try collectFromMeta(child, in: source)
+                    }
+                }
+            } else if entry.kind == Data("meta".utf8) {
+                try collectFromMeta(entry, in: source)
+            }
+        }
+        func stripNestedXMPFromMeta(_ container: Box) throws -> Data {
+            let prefix = try (container.end - container.payload >= 4
+                && number(target, container.payload, 4) == 0) ? 4 : 0
+            var body = Data(target[container.payload..<(container.payload + prefix)])
+            for entry in try children(target, from: container.payload + prefix, to: container.end)
+            where !isNestedAdobeXMP(entry, in: target) {
+                body.append(target[entry.start..<entry.end])
+            }
+            return try box(container.kind, body)
+        }
+        func stripNestedXMPFromUDTA(_ container: Box, appending extra: Data) throws -> Data {
+            var body = Data()
+            for entry in try children(
+                target,
+                from: container.payload,
+                to: container.end,
+                allowsTrailingZeroTerminator: true
+            ) {
+                if isNestedAdobeXMP(entry, in: target) { continue }
+                if entry.kind == Data("meta".utf8) {
+                    body.append(try stripNestedXMPFromMeta(entry))
+                } else {
+                    body.append(target[entry.start..<entry.end])
+                }
+            }
+            body.append(extra)
+            return try box(container.kind, body)
+        }
+        let udtaPayload = udtaNestedXMP.reduce(into: Data()) { $0.append($1) }
+        var body = Data()
+        var appendedUDTA = false
+        for entry in try children(target, from: targetMovies[0].payload, to: targetMovies[0].end) {
+            if isNestedAdobeXMP(entry, in: target) {
+                continue
+            } else if entry.kind == Data("udta".utf8) {
+                body.append(try stripNestedXMPFromUDTA(
+                    entry,
+                    appending: appendedUDTA ? Data() : udtaPayload
+                ))
+                appendedUDTA = true
+            } else if entry.kind == Data("meta".utf8) {
+                body.append(try stripNestedXMPFromMeta(entry))
+            } else {
+                body.append(target[entry.start..<entry.end])
+            }
+        }
+        if !appendedUDTA, !udtaPayload.isEmpty {
+            body.append(try box(Data("udta".utf8), udtaPayload))
+        }
+        for direct in directNestedXMP {
+            body.append(direct)
+        }
+        return try box(Data("moov".utf8), body)
+    }
     static func rewrite(at url: URL, point: LocationPoint?, values: [VideoWrittenMetadata.Field: String],
                         clearScope: PhotoMetadataClearScope?, restoringMetadataFrom sourceURL: URL? = nil,
                         trackMetadataOnly: Bool = false) throws {
@@ -3359,14 +3497,21 @@ enum ISOVideoMetadataEditor {
             let source = try FileHandle(forReadingFrom: sourceURL); defer { try? source.close() }
             editable = try restoringMetadata(original, from: layout(source).movieData)
         }
+        let nestedXMPMode: NestedXMPMode = if let clearScope {
+            .clear(clearScope)
+        } else if removesLocation {
+            .scrubStaleLocation
+        } else {
+            .preserve
+        }
         let (updated, _) = try edit(editable, fields: fields, location: removesLocation, additions: additions,
             twoDimensionalLocation: twoDimensionalLocation, trackMetadataOnly: trackMetadataOnly,
-            nestedXMPClearScope: clearScope)
+            nestedXMPMode: nestedXMPMode)
         // Values that remain enabled already exist in the new header. Erase
         // every managed field from an inactive header, including values that
         // this particular operation did not change.
         let (_, redactions) = try edit(original, fields: Set(VideoWrittenMetadata.Field.allCases),
-            location: true, additions: Data(), redactNestedXMPOnly: true)
+            location: true, additions: Data(), nestedXMPMode: .redactOnly)
         if clearScope != nil {
             // Scrub any pre-existing top-level free/skip padding (for example
             // an inactive moov left behind by a prior relocation or third-party
@@ -3407,17 +3552,32 @@ enum ISOVideoMetadataEditor {
         try file.synchronize()
     }
 
-    static func rewriteNestedXMPOnly(at url: URL, clearScope: PhotoMetadataClearScope) throws {
+    static func rewriteNestedXMPOnly(
+        at url: URL,
+        clearScope: PhotoMetadataClearScope,
+        restoringMovieNestedXMPFrom sourceURL: URL? = nil,
+        scrubStaleLocationOnly: Bool = false
+    ) throws {
         let file = try FileHandle(forUpdating: url); defer { try? file.close() }
         let container = try layout(file)
         let movieOffset = container.movieOffset
         let original = container.movieData
+        var editable = original
+        if let sourceURL {
+            let source = try FileHandle(forReadingFrom: sourceURL); defer { try? source.close() }
+            editable = try restoringMovieNestedXMP(original, from: layout(source).movieData)
+        }
+        let nestedXMPMode: NestedXMPMode = scrubStaleLocationOnly
+            ? .scrubStaleLocation
+            : .clear(clearScope)
         let (updated, _) = try edit(
-            original, fields: [], location: false, additions: Data(),
-            nestedXMPClearScope: clearScope
+            editable, fields: [], location: false, additions: Data(),
+            nestedXMPMode: nestedXMPMode
         )
-        for freeBox in container.freePayloads {
-            try zeroFileRange(in: file, offset: freeBox.offset, length: freeBox.length)
+        if !scrubStaleLocationOnly {
+            for freeBox in container.freePayloads {
+                try zeroFileRange(in: file, offset: freeBox.offset, length: freeBox.length)
+            }
         }
         guard updated != original else {
             try file.synchronize()
@@ -5298,7 +5458,9 @@ actor PhotoMetadataService {
                 if hint == .video || extensionKind == .video {
                     let fingerprint = try PhotoSourceFingerprint.capture(at: sourceURL)
                     let (outputURL, summary, outputFingerprint) = try await clearVideoInformationWithFingerprint(
-                        sourceURL: sourceURL, scope: scope,
+                        sourceURL: sourceURL,
+                        outputName: outputNames[sourceURL] ?? sourceURL.lastPathComponent,
+                        scope: scope,
                         outputDirectory: directory ?? FileManager.default.temporaryDirectory)
                     if exportedCopySourceURLs.contains(sourceURL) {
                         undoBatch?.recordExportedFile(
@@ -6652,30 +6814,31 @@ actor PhotoMetadataService {
         return false
     }
 
-    func clearVideoInformation(sourceURL: URL, scope: PhotoMetadataClearScope,
+    func clearVideoInformation(sourceURL: URL, outputName: String? = nil, scope: PhotoMetadataClearScope,
                                outputDirectory: URL) async throws -> (URL, PhotoMetadataClearSummary) {
         let (url, summary, _) = try await clearVideoInformationWithFingerprint(
-            sourceURL: sourceURL, scope: scope, outputDirectory: outputDirectory)
+            sourceURL: sourceURL, outputName: outputName ?? sourceURL.lastPathComponent,
+            scope: scope, outputDirectory: outputDirectory)
         return (url, summary)
     }
 
     private func clearVideoInformationWithFingerprint(
-        sourceURL: URL, scope: PhotoMetadataClearScope, outputDirectory: URL
+        sourceURL: URL, outputName: String, scope: PhotoMetadataClearScope, outputDirectory: URL
     ) async throws -> (URL, PhotoMetadataClearSummary, PhotoSourceFingerprint) {
         let summary = try await inspectVideoInformation(sourceURL: sourceURL, scope: scope)
         let fileDates = try sourceURL.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
         let fileCaptureDate = fileDates.creationDate ?? fileDates.contentModificationDate
         let written = try await rewriteVideoMetadataWithFingerprint(
-            sourceURL: sourceURL, outputName: sourceURL.lastPathComponent,
+            sourceURL: sourceURL, outputName: outputName,
             point: nil, profile: nil, captureDate: fileCaptureDate ?? Date(), clearScope: scope,
             outputDirectory: outputDirectory, fileCaptureDate: fileCaptureDate)
         return (written.url, summary, written.fingerprint)
     }
 
-    func writeClearedVideo(sourceURL: URL, scope: PhotoMetadataClearScope, outputDirectory: URL) async throws -> URL {
+    func writeClearedVideo(sourceURL: URL, outputName: String? = nil, scope: PhotoMetadataClearScope, outputDirectory: URL) async throws -> URL {
         let fileDates = try sourceURL.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
         let fileCaptureDate = fileDates.creationDate ?? fileDates.contentModificationDate
-        return try await rewriteVideoMetadataWithFingerprint(sourceURL: sourceURL, outputName: sourceURL.lastPathComponent,
+        return try await rewriteVideoMetadataWithFingerprint(sourceURL: sourceURL, outputName: outputName ?? sourceURL.lastPathComponent,
             point: nil, profile: nil, captureDate: fileCaptureDate ?? Date(), clearScope: scope,
             outputDirectory: outputDirectory, fileCaptureDate: fileCaptureDate).url
     }
@@ -6693,19 +6856,30 @@ actor PhotoMetadataService {
         let fileType = try videoFileType(for: sourceURL)
         let outputURL = try makeOutputURL(for: sourceURL, outputName: outputName,
             fileExtension: videoFilenameExtension(for: fileType, preferredName: outputName),
-            outputDirectory: outputDirectory)
+            outputDirectory: outputDirectory,
+            suffixLabel: clearScope != nil ? L10n.text("已清除位置") : nil)
         let fields = profile.map { VideoWrittenMetadata.values(profile: $0, captureDate: captureDate) } ?? [:]
         let sourceMetadata = try await sourceAsset.load(.metadata)
         let sourceTrackMetadata = try await videoTrackMetadata(sourceAsset)
         // Strictly validate nested moov/udta/XMP_ during clear operations; on
-        // ordinary location tagging, inspect best-effort so valid nested XMP
-        // with stale GPS can be scrubbed without failing on camera XMP quirks.
-        let sourceNestedXMP: ISOVideoMetadataEditor.NestedXMPInspection? = if let clearScope {
-            try ISOVideoMetadataEditor.inspectNestedXMP(at: sourceURL, clearScope: clearScope)
+        // ordinary location tagging, tolerate unrelated malformed camera XMP
+        // while failing closed if a GPS-bearing nested XMP packet cannot be
+        // scrubbed without risking non-GPS metadata loss.
+        let sourceNestedXMP: ISOVideoMetadataEditor.NestedXMPInspection?
+        if let clearScope {
+            sourceNestedXMP = try ISOVideoMetadataEditor.inspectNestedXMP(at: sourceURL, clearScope: clearScope)
         } else if point != nil {
-            try? ISOVideoMetadataEditor.inspectNestedXMP(at: sourceURL, clearScope: .location)
+            do {
+                sourceNestedXMP = try ISOVideoMetadataEditor.inspectNestedXMP(
+                    at: sourceURL,
+                    clearScope: .location,
+                    tolerateMalformedNonGPS: true
+                )
+            } catch ISOVideoMetadataEditor.Failure.invalidContainer {
+                sourceNestedXMP = nil
+            }
         } else {
-            nil
+            sourceNestedXMP = nil
         }
         let rewritesNestedXMP = clearScope != nil || (point != nil && sourceNestedXMP?.hasLocation == true)
         func isNestedXMPMetadataItem(_ item: AVMetadataItem) async -> Bool {
@@ -6809,12 +6983,31 @@ actor PhotoMetadataService {
                     try ISOVideoMetadataEditor.rewrite(at: stagedURL, point: point, values: fields,
                         clearScope: clearScope, trackMetadataOnly: true)
                 }
-                if let clearScope, try ISOVideoMetadataEditor.inspectNestedXMP(at: stagedURL).hasNestedXMP {
-                    try ISOVideoMetadataEditor.rewriteNestedXMPOnly(at: stagedURL, clearScope: clearScope)
-                } else if point != nil,
-                          let nested = try? ISOVideoMetadataEditor.inspectNestedXMP(at: stagedURL),
-                          nested.hasLocation {
-                    try? ISOVideoMetadataEditor.rewriteNestedXMPOnly(at: stagedURL, clearScope: .location)
+                if let clearScope {
+                    let hasNestedXMPToRewrite: Bool
+                    if sourceNestedXMP?.hasNestedXMP == true {
+                        hasNestedXMPToRewrite = true
+                    } else {
+                        hasNestedXMPToRewrite = try ISOVideoMetadataEditor.inspectNestedXMP(at: stagedURL).hasNestedXMP
+                    }
+                    if hasNestedXMPToRewrite {
+                        try ISOVideoMetadataEditor.rewriteNestedXMPOnly(
+                            at: stagedURL,
+                            clearScope: clearScope,
+                            restoringMovieNestedXMPFrom: sourceNestedXMP?.hasNestedXMP == true ? sourceURL : nil
+                        )
+                    }
+                } else if point != nil, sourceNestedXMP?.hasLocation == true {
+                    // Passthrough export strips movie-level udta/XMP_ omitted from
+                    // finalMetadata. Reinstall scrubbed movie-level nested XMP from
+                    // source and scrub any remaining track-level nested XMP in place
+                    // so non-GPS tags survive while stale GPS is never left behind.
+                    try ISOVideoMetadataEditor.rewriteNestedXMPOnly(
+                        at: stagedURL,
+                        clearScope: .location,
+                        restoringMovieNestedXMPFrom: sourceURL,
+                        scrubStaleLocationOnly: true
+                    )
                 }
             }
             if writesXMP { try VideoXMPBox.install(xmpPacket, at: stagedURL) }
@@ -6837,6 +7030,17 @@ actor PhotoMetadataService {
                     throw MetadataError.videoGPSVerificationFailed
                 }
                 if clearScope.removesWrittenInformation, outputFreeSpace.hasWrittenInformation {
+                    throw MetadataError.videoMediaVerificationFailed
+                }
+            } else if point != nil, let sourceNestedXMP, sourceNestedXMP.hasLocation {
+                let outputNestedXMP = try ISOVideoMetadataEditor.inspectNestedXMP(
+                    at: stagedURL,
+                    tolerateMalformedNonGPS: true
+                )
+                if outputNestedXMP.hasLocation {
+                    throw MetadataError.videoGPSVerificationFailed
+                }
+                if outputNestedXMP.packetCanonicalDigests != sourceNestedXMP.survivingScrubbedDigests {
                     throw MetadataError.videoMediaVerificationFailed
                 }
             }
@@ -7972,7 +8176,8 @@ actor PhotoMetadataService {
         for sourceURL: URL,
         outputName: String,
         fileExtension: String,
-        outputDirectory: URL?
+        outputDirectory: URL?,
+        suffixLabel: String? = nil
     ) throws -> URL {
         let base = outputDirectory
             ?? FileManager.default.urls(
@@ -7990,7 +8195,8 @@ actor PhotoMetadataService {
             : URL(fileURLWithPath: sanitizedName)
         let stem = namingURL.deletingPathExtension().lastPathComponent
         let ext = fileExtension.trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        let suffix = "-\(L10n.text("已定位"))-\(PhotoMetadataDateFormatter.outputStemSuffix(from: Date()))"
+        let resolvedSuffixLabel = suffixLabel ?? L10n.text("已定位")
+        let suffix = "-\(resolvedSuffixLabel)-\(PhotoMetadataDateFormatter.outputStemSuffix(from: Date()))"
         return MediaOutputFileNaming.unusedURL(
             in: base,
             stem: stem,

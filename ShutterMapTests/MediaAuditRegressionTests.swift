@@ -9164,4 +9164,182 @@ extension MediaAuditRegressionTests {
         XCTAssertFalse(afterNested.hasLocation, "Normal video re-tag left stale GPS inside moov/udta/XMP_")
         XCTAssertTrue(afterNested.hasNestedXMP, "Non-location nested XMP tags should be preserved on normal re-tag")
     }
+
+    func testNormalMOVRetagPreservesNonLocationNestedXMPWhileScrubbingStaleGPS() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let nestedPacket = Data("""
+        <x:xmpmeta xmlns:x="adobe:ns:meta/">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description rdf:about=""
+          xmlns:exif="http://ns.adobe.com/exif/1.0/"
+          xmlns:audit="https://example.invalid/shuttermap/audit/"
+          exif:GPSLatitude="31,13.8N"
+          exif:GPSLongitude="121,28.2E">
+          <audit:Marker>keep-on-mov-retag</audit:Marker>
+        </rdf:Description></rdf:RDF></x:xmpmeta>
+        """.utf8)
+        let source = try await generatedMovieDateFixture(in: root, type: .mov, headerDate: nil)
+        try injectNestedUserDataXMP(nestedPacket, into: source)
+        let beforeNested = try ISOVideoMetadataEditor.inspectNestedXMP(at: source, clearScope: .location)
+        XCTAssertTrue(beforeNested.hasLocation)
+        XCTAssertFalse(beforeNested.survivingScrubbedDigests.isEmpty)
+
+        let newPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_750_000_000),
+            latitude: 35.6812, longitude: 139.7671, altitude: 42,
+            horizontalAccuracy: 5, source: .timedGPS
+        )
+        let retagged = try await PhotoMetadataService.shared.writeLibraryResource(
+            sourceURL: source,
+            originalFilename: "retagged-nested.mov",
+            point: newPoint,
+            captureDate: newPoint.timestamp,
+            profile: disabledWrittenProfile,
+            outputDirectory: root
+        )
+        let afterNested = try ISOVideoMetadataEditor.inspectNestedXMP(at: retagged)
+        XCTAssertFalse(afterNested.hasLocation, "MOV re-tag left stale GPS inside moov/udta/XMP_")
+        XCTAssertTrue(afterNested.hasNestedXMP, "MOV re-tag dropped non-location nested XMP tags")
+        XCTAssertEqual(afterNested.packetCanonicalDigests, beforeNested.survivingScrubbedDigests)
+        let rawOutput = try Data(contentsOf: retagged)
+        XCTAssertNotNil(rawOutput.range(of: Data("keep-on-mov-retag".utf8)))
+        XCTAssertNil(rawOutput.range(of: Data("31,13.8N".utf8)))
+    }
+
+    func testNormalVideoRetagScrubsNULPaddedNestedXMPWhilePreservingNonLocationTags() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let paddedPacket = Data("""
+        <x:xmpmeta xmlns:x="adobe:ns:meta/">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description rdf:about=""
+          xmlns:exif="http://ns.adobe.com/exif/1.0/"
+          xmlns:audit="https://example.invalid/shuttermap/audit/"
+          exif:GPSLatitude="31,13.8N"
+          exif:GPSLongitude="121,28.2E">
+          <audit:Marker>keep-nul-padded</audit:Marker>
+        </rdf:Description></rdf:RDF></x:xmpmeta>
+        """.utf8) + Data([0, 0, 0, 0])
+        let newPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_750_000_000),
+            latitude: 35.6812, longitude: 139.7671, altitude: 42,
+            horizontalAccuracy: 5, source: .timedGPS
+        )
+
+        for fileType: AVFileType in [.mp4, .mov] {
+            let ext = fileType == .mov ? "mov" : "mp4"
+            let source = try await generatedMovieDateFixture(in: root, type: fileType, headerDate: nil)
+            try injectNestedUserDataXMP(paddedPacket, into: source)
+            let beforeNested = try ISOVideoMetadataEditor.inspectNestedXMP(at: source, clearScope: .location)
+            XCTAssertTrue(beforeNested.hasLocation)
+
+            let retagged = try await PhotoMetadataService.shared.writeLibraryResource(
+                sourceURL: source,
+                originalFilename: "retagged-nul-padded.\(ext)",
+                point: newPoint,
+                captureDate: newPoint.timestamp,
+                profile: disabledWrittenProfile,
+                outputDirectory: root
+            )
+            let afterNested = try ISOVideoMetadataEditor.inspectNestedXMP(at: retagged)
+            XCTAssertFalse(afterNested.hasLocation, "NUL-padded nested XMP GPS escaped scrubbing for \(ext)")
+            XCTAssertTrue(afterNested.hasNestedXMP, "Non-location tags inside NUL-padded nested XMP must survive for \(ext)")
+            XCTAssertEqual(afterNested.packetCanonicalDigests, beforeNested.survivingScrubbedDigests)
+            let rawOutput = try Data(contentsOf: retagged)
+            XCTAssertNotNil(rawOutput.range(of: Data("keep-nul-padded".utf8)))
+            XCTAssertNil(rawOutput.range(of: Data("31,13.8N".utf8)))
+        }
+    }
+
+    func testNormalVideoRetagFailsClosedInsteadOfDeletingUnscrubbableGPSNestedXMP() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Numeric character reference `&#10;` parses as GPS-bearing XMP in ImageIO
+        // but is intentionally rejected by XMPPacketReadWriteSafety.validate so
+        // scrubNestedXMP fails closed rather than silently deleting non-GPS tags.
+        let unsafeGPSPacket = Data("""
+        <x:xmpmeta xmlns:x="adobe:ns:meta/">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description rdf:about=""
+          xmlns:exif="http://ns.adobe.com/exif/1.0/"
+          xmlns:audit="https://example.invalid/shuttermap/audit/"
+          exif:GPSLatitude="31,13.8N"
+          exif:GPSLongitude="121,28.2E">
+          <audit:Marker>keep&#10;line</audit:Marker>
+        </rdf:Description></rdf:RDF></x:xmpmeta>
+        """.utf8)
+        let newPoint = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_750_000_000),
+            latitude: 35.6812, longitude: 139.7671, altitude: 42,
+            horizontalAccuracy: 5, source: .timedGPS
+        )
+
+        for fileType: AVFileType in [.mp4, .mov] {
+            let ext = fileType == .mov ? "mov" : "mp4"
+            let source = try await generatedMovieDateFixture(in: root, type: fileType, headerDate: nil)
+            try injectNestedUserDataXMP(unsafeGPSPacket, into: source)
+            let originalBytes = try Data(contentsOf: source)
+
+            do {
+                _ = try await PhotoMetadataService.shared.writeLibraryResource(
+                    sourceURL: source,
+                    originalFilename: "fail-closed-retag.\(ext)",
+                    point: newPoint,
+                    captureDate: newPoint.timestamp,
+                    profile: disabledWrittenProfile,
+                    outputDirectory: root
+                )
+                XCTFail("Expected normal re-tag to fail closed when GPS-bearing nested XMP cannot be safely scrubbed for \(ext)")
+            } catch {
+                XCTAssertEqual(try Data(contentsOf: source), originalBytes)
+            }
+        }
+    }
+
+    func testClearLocationsForVideoUsesOutputNameAndClearedSuffix() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let point = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_750_000_000),
+            latitude: 31.23, longitude: 121.47, altitude: 15,
+            horizontalAccuracy: 5, source: .timedGPS
+        )
+
+        for fileType: AVFileType in [.mov, .mp4] {
+            let ext = fileType == .mov ? "mov" : "mp4"
+            let source = try await generatedMovieDateFixture(in: root, type: fileType, headerDate: nil)
+            let tagged = try await PhotoMetadataService.shared.writeLibraryResource(
+                sourceURL: source,
+                originalFilename: "staged-input-source.\(ext)",
+                point: point,
+                captureDate: point.timestamp,
+                profile: disabledWrittenProfile,
+                outputDirectory: root
+            )
+            let outputDir = root.appendingPathComponent("cleared-\(ext)", isDirectory: true)
+            let results = await PhotoMetadataService.shared.clearLocations(
+                urls: [tagged],
+                scope: .location,
+                outputNames: [tagged: "CustomTripClip.\(ext)"],
+                knownMediaKinds: [tagged: .video],
+                outputDirectory: outputDir
+            )
+            let result = try XCTUnwrap(results.first)
+            guard case .success(let outputURL, .video) = result.outcome else {
+                XCTFail("Expected video clear to succeed for \(ext): \(result.outcome)")
+                continue
+            }
+            let filename = outputURL.lastPathComponent
+            XCTAssertTrue(
+                filename.hasPrefix("CustomTripClip-\(L10n.text("已清除位置"))-"),
+                "Cleared video must respect outputNames and use cleared suffix: \(filename)"
+            )
+            XCTAssertFalse(
+                filename.contains("-\(L10n.text("已定位"))-"),
+                "Cleared video must not use the tagged location suffix: \(filename)"
+            )
+            XCTAssertEqual(outputURL.pathExtension.lowercased(), ext)
+        }
+    }
 }
