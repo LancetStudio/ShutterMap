@@ -302,7 +302,7 @@ struct ProductIntroductionView: View {
     private var footer: some View {
         VStack(spacing: usesShortAccessibilityLayout ? 6 : 14) {
             HStack(spacing: 7) {
-                ForEach(pages.indices, id: \.self) { index in
+                ForEach(Array(pages.enumerated()), id: \.element.id) { index, _ in
                     Capsule()
                         .fill(index == selectedPage ? Color.accentColor : Color.secondary.opacity(0.25))
                         .frame(width: index == selectedPage ? 24 : 7, height: 7)

@@ -976,7 +976,7 @@ enum XMPPacketReadWriteSafety {
         var errorDescription: String? { L10n.text("无法保留其他信息，原文件未修改。") }
     }
 
-    private final class LineFeedXMLValidator: NSObject, XMLParserDelegate {
+    private final class WhitespaceReferenceXMLValidator: NSObject, XMLParserDelegate {
         var depth = 0
         var elements = 0
         var rejected = false
@@ -1007,7 +1007,7 @@ enum XMPPacketReadWriteSafety {
         }
         let bytes = Array(packet)
         var cursor = 0
-        var containsLineFeedReference = false
+        var containsWhitespaceReference = false
         func has(_ token: String) -> Bool {
             let token = Array(token.utf8)
             return cursor + token.count <= bytes.count
@@ -1037,23 +1037,26 @@ enum XMPPacketReadWriteSafety {
             if has("<?") { try skipThrough("?>"); continue }
             if has("<!") { throw Failure.unsupported }
             if has("&#") {
-                // ImageIO writes a real LF as this exact reference and reads
-                // it losslessly in both text and quoted attribute values.
-                // Other numeric references can silently corrupt their value.
-                guard has("&#xA;") else { throw Failure.unsupported }
-                containsLineFeedReference = true
+                // ImageIO writes LF, HT, and CR as these exact hex references
+                // and reads them losslessly in both text and quoted attribute
+                // values. Other numeric references can silently corrupt their
+                // value.
+                guard has("&#xA;") || has("&#x9;") || has("&#xD;") else {
+                    throw Failure.unsupported
+                }
+                containsWhitespaceReference = true
                 cursor += 5
                 continue
             }
             cursor += 1
         }
-        if containsLineFeedReference {
+        if containsWhitespaceReference {
             // Only well-formed XML can establish an active text/attribute
             // context. ImageIO's JPEG APP1 terminal NUL remains container
             // padding; the original packet above was checked in full.
             var xml = packet
             while xml.last == 0 { xml.removeLast() }
-            let validator = LineFeedXMLValidator(), parser = XMLParser(data: xml)
+            let validator = WhitespaceReferenceXMLValidator(), parser = XMLParser(data: xml)
             parser.shouldProcessNamespaces = true; parser.shouldResolveExternalEntities = false
             parser.delegate = validator
             guard parser.parse(), !validator.rejected else { throw Failure.unsupported }
@@ -3975,6 +3978,17 @@ enum PhotoMetadataClearScope: String, CaseIterable, Sendable {
 
     var removesLocation: Bool { self != .writtenInformation }
     var removesWrittenInformation: Bool { self != .location }
+
+    var outputFilenameSuffix: String {
+        switch self {
+        case .location:
+            L10n.text("已清除位置")
+        case .writtenInformation:
+            L10n.text("已清除写入信息")
+        case .all:
+            L10n.text("已清除信息")
+        }
+    }
 }
 
 struct PhotoMetadataClearSummary: Sendable, Equatable {
@@ -5569,7 +5583,7 @@ actor PhotoMetadataService {
         let name = URL(fileURLWithPath: outputName).deletingPathExtension().lastPathComponent
         let outputURL = MediaOutputFileNaming.unusedURL(
             in: directory, stem: name,
-            suffix: "-\(L10n.text("已清除位置"))-\(PhotoMetadataDateFormatter.outputStemSuffix(from: Date()))",
+            suffix: "-\(scope.outputFilenameSuffix)-\(PhotoMetadataDateFormatter.outputStemSuffix(from: Date()))",
             pathExtension: ext
         )
         let stagingExtension = ["heif", "hif"].contains(ext) ? "heic" : ext
@@ -6857,7 +6871,7 @@ actor PhotoMetadataService {
         let outputURL = try makeOutputURL(for: sourceURL, outputName: outputName,
             fileExtension: videoFilenameExtension(for: fileType, preferredName: outputName),
             outputDirectory: outputDirectory,
-            suffixLabel: clearScope != nil ? L10n.text("已清除位置") : nil)
+            suffixLabel: clearScope?.outputFilenameSuffix)
         let fields = profile.map { VideoWrittenMetadata.values(profile: $0, captureDate: captureDate) } ?? [:]
         let sourceMetadata = try await sourceAsset.load(.metadata)
         let sourceTrackMetadata = try await videoTrackMetadata(sourceAsset)

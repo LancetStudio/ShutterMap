@@ -123,6 +123,8 @@ final class TrackStore: ObservableObject {
         static let cloudChangeToken = "cloudkit.location-zone-change-token.v2"
         static let legacyCloudMigration = "cloudkit.default-zone-migration.v2"
         static let cloudZoneEstablished = "cloudkit.location-zone-established.v2"
+        static let skipLegacyDefaultZoneImportOnRecovery =
+            "cloudkit.skip-legacy-default-zone-import-on-recovery.v1"
         static let legacyJSONMigration = "local.legacy-json-migration.v2"
         static let localReplicaGeneration = "local.replica-generation.v1"
         static let pendingStationaryBackfillWindow = "local.pending-stationary-backfill-window.v1"
@@ -2649,20 +2651,37 @@ final class TrackStore: ObservableObject {
         ) == Data([1])
     }
 
+    func hasPendingRecoverySkipLegacyDefaultZoneImport(
+        accountScope: String,
+        environment: String
+    ) throws -> Bool {
+        try requireAccountScope(accountScope)
+        return try database(for: fileURL).stateData(
+            forKey: stateKey(
+                Key.skipLegacyDefaultZoneImportOnRecovery,
+                environment: environment
+            )
+        ) == Data([1])
+    }
+
     func markLegacyCloudMigrationCompleted(
         accountScope: String,
         environment: String
     ) throws {
         try requireAccountScope(accountScope)
-        try database(for: fileURL).apply(
-            upserting: [],
-            deleting: [],
-            markingUploaded: [],
-            stateUpdate: (
+        try database(for: fileURL).updateStateKeys([
+            (
                 stateKey(Key.legacyCloudMigration, environment: environment),
                 Data([1])
+            ),
+            (
+                stateKey(
+                    Key.skipLegacyDefaultZoneImportOnRecovery,
+                    environment: environment
+                ),
+                nil
             )
-        )
+        ])
     }
 
     func hasEstablishedCloudZone(
@@ -2689,6 +2708,147 @@ final class TrackStore: ObservableObject {
                 Data([1])
             )
         )
+    }
+
+    func clearCloudZoneRecoveryState(
+        accountScope: String,
+        environment: String,
+        skipLegacyDefaultZoneImport: Bool = true,
+        requeueLocalPointsForUpload: Bool = false
+    ) throws {
+        try requireAccountScope(accountScope)
+        guard storageMode.usesICloud,
+              fileURL.standardizedFileURL == scopedFileURL(for: accountScope).standardizedFileURL else {
+            throw AccountScopeError.changed
+        }
+        let stateUpdates: [(key: String, value: Data?)] = [
+            (stateKey(Key.cloudZoneEstablished, environment: environment), nil),
+            (stateKey(Key.legacyCloudMigration, environment: environment), nil),
+            (stateKey(Key.cloudChangeToken, environment: environment), nil),
+            (
+                stateKey(
+                    Key.skipLegacyDefaultZoneImportOnRecovery,
+                    environment: environment
+                ),
+                skipLegacyDefaultZoneImport ? Data([1]) : nil
+            )
+        ]
+        guard requeueLocalPointsForUpload else {
+            try database(for: fileURL).updateStateKeys(stateUpdates)
+            return
+        }
+        guard !persistenceIsBlocked else {
+            throw AccountScopeError.localCacheUnavailable(
+                persistenceError ?? L10n.text("地点存储已暂停")
+            )
+        }
+        guard !isLoadingHistory else {
+            throw AccountScopeError.localCacheUnavailable(
+                L10n.text("地点历史仍在载入，请稍后重试")
+            )
+        }
+        // In iCloud-only mode, previously synced points live in memory without
+        // SQLite rows. Persist them as pending so keep-local recovery cannot
+        // lose them against an already-recreated cloud zone.
+        let pointsToRequeue: [LocationPoint] = storageMode.retainsLocalCopy
+            ? []
+            : points.compactMap { point in
+                guard !point.needsUpload, point.canBeWrittenToGPX else { return nil }
+                var updated = point
+                updated.needsUpload = true
+                return updated
+            }
+        try database(for: fileURL).prepareKeepLocalZoneRecovery(
+            upserting: pointsToRequeue,
+            stateUpdates: stateUpdates,
+            generationStateUpdate: (
+                Key.localReplicaGeneration,
+                Data(UUID().uuidString.utf8)
+            )
+        )
+        completedFullSnapshotScopeForGPX = nil
+        destinationWriteRevision &+= 1
+        historyContextGeneration &+= 1
+        if points.contains(where: { !$0.needsUpload }) {
+            let requeued = points.map { point -> LocationPoint in
+                guard !point.needsUpload else { return point }
+                var updated = point
+                updated.needsUpload = true
+                return updated
+            }
+            replacePublishedPoints(requeued)
+        }
+        persistenceError = nil
+    }
+
+    func clearCurrentCloudAccountCacheForZoneRecovery(
+        accountScope: String,
+        environment: String,
+        skipLegacyDefaultZoneImport: Bool = true
+    ) throws {
+        try requireAccountScope(accountScope)
+        guard storageMode.usesICloud,
+              fileURL.standardizedFileURL == scopedFileURL(for: accountScope).standardizedFileURL else {
+            throw AccountScopeError.changed
+        }
+        guard !persistenceIsBlocked else {
+            throw AccountScopeError.localCacheUnavailable(
+                persistenceError ?? L10n.text("地点存储已暂停")
+            )
+        }
+        guard !isLoadingHistory else {
+            throw AccountScopeError.localCacheUnavailable(
+                L10n.text("地点历史仍在载入，请稍后重试")
+            )
+        }
+
+        // Remove only a legacy JSON recovery copy strictly belonging to this
+        // account scope. Never touch other accounts' stores, locations-local,
+        // legacy locations.json, staging files, or LocalHistoryBackups.
+        let scopedJSON = fileURL.deletingPathExtension()
+            .appendingPathExtension("json")
+        if scopedJSON.standardizedFileURL != legacyFileURL.standardizedFileURL,
+           FileManager.default.fileExists(atPath: scopedJSON.path) {
+            try FileManager.default.removeItem(at: scopedJSON)
+        }
+
+        let database = try database(for: fileURL)
+        var keysToDelete = [
+            stateKey(Key.cloudZoneEstablished, environment: environment),
+            stateKey(Key.legacyCloudMigration, environment: environment),
+            stateKey(Key.cloudChangeToken, environment: environment),
+            Key.pendingStationaryBackfillWindow
+        ]
+        var stateValuesToSet: [(key: String, value: Data)] = []
+        if skipLegacyDefaultZoneImport {
+            stateValuesToSet.append((
+                stateKey(
+                    Key.skipLegacyDefaultZoneImportOnRecovery,
+                    environment: environment
+                ),
+                Data([1])
+            ))
+        } else {
+            keysToDelete.append(
+                stateKey(
+                    Key.skipLegacyDefaultZoneImportOnRecovery,
+                    environment: environment
+                )
+            )
+        }
+        try database.deleteAllPointsAndState(
+            keys: keysToDelete,
+            settingStateValues: stateValuesToSet,
+            generationStateUpdate: (
+                Key.localReplicaGeneration,
+                Data(UUID().uuidString.utf8)
+            )
+        )
+        completedFullSnapshotScopeForGPX = nil
+        destinationWriteRevision &+= 1
+        historyContextGeneration &+= 1
+        replacePublishedPoints([])
+        persistenceError = nil
     }
 
     func pendingUpload(

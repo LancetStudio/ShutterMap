@@ -843,6 +843,7 @@ final class LocationPointDatabase {
 
     func deleteAllPointsAndState(
         keys: [String],
+        settingStateValues: [(key: String, value: Data)] = [],
         generationStateUpdate: (key: String, value: Data)
     ) throws {
         // A successful user-requested clear must not leave an independently
@@ -866,11 +867,60 @@ final class LocationPointDatabase {
             for key in keys {
                 try updateStateWithoutTransaction(key: key, value: nil)
             }
+            for state in settingStateValues {
+                try updateStateWithoutTransaction(
+                    key: state.key,
+                    value: state.value
+                )
+            }
             try updateStateWithoutTransaction(
                 key: generationStateUpdate.key,
                 value: generationStateUpdate.value
             )
         }
+    }
+
+    func updateStateKeys(_ updates: [(key: String, value: Data?)]) throws {
+        guard !updates.isEmpty else { return }
+        try transaction {
+            for update in updates {
+                try updateStateWithoutTransaction(
+                    key: update.key,
+                    value: update.value
+                )
+            }
+        }
+    }
+
+    func prepareKeepLocalZoneRecovery(
+        upserting pointsToRequeue: [LocationPoint],
+        stateUpdates: [(key: String, value: Data?)],
+        generationStateUpdate: (key: String, value: Data)
+    ) throws {
+        try transaction {
+            if !pointsToRequeue.isEmpty {
+                try upsertWithoutTransaction(pointsToRequeue)
+            }
+            try execute("""
+                UPDATE location_points
+                SET needs_upload = 1, has_remote_record = 0
+                """)
+            for update in stateUpdates {
+                try updateStateWithoutTransaction(
+                    key: update.key,
+                    value: update.value
+                )
+            }
+            try updateStateWithoutTransaction(
+                key: generationStateUpdate.key,
+                value: generationStateUpdate.value
+            )
+        }
+    }
+
+    func deleteStateKeys(_ keys: [String]) throws {
+        guard !keys.isEmpty else { return }
+        try updateStateKeys(keys.map { ($0, nil) })
     }
 
     func upsert(_ points: [LocationPoint]) throws {

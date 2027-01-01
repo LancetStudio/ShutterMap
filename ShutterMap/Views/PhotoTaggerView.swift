@@ -1985,6 +1985,30 @@ final class PhotoExportDirectoryAccess {
     }
 }
 
+/// Keep `.fileImporter` security-scoped grants alive while the imported files
+/// remain selected, releasing every granted resource on clear or deallocation.
+final class PhotoImportedFileAccess {
+    let urls: [URL]
+    private let accessedURLs: [URL]
+    private let stopAccess: (URL) -> Void
+
+    init(
+        _ urls: [URL],
+        startAccess: (URL) -> Bool = { $0.startAccessingSecurityScopedResource() },
+        stopAccess: @escaping (URL) -> Void = { $0.stopAccessingSecurityScopedResource() }
+    ) {
+        self.urls = urls
+        self.accessedURLs = urls.filter(startAccess)
+        self.stopAccess = stopAccess
+    }
+
+    deinit {
+        for url in accessedURLs {
+            stopAccess(url)
+        }
+    }
+}
+
 /// A chosen file export finishes independently of the caller's cancellation.
 /// FileManager copying is synchronous and cannot safely stop halfway through;
 /// publish only a fully copied staging file, and report the actual outcome.
@@ -2425,7 +2449,7 @@ struct PhotoOutputGlassPicker: View {
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: 0) {
-                    ForEach(modes.indices, id: \.self) { index in
+                    ForEach(Array(modes.enumerated()), id: \.element.id) { index, _ in
                         Button {
                             select(index)
                         } label: {
@@ -2613,7 +2637,6 @@ struct PhotoLocationRemovalPresentation: Identifiable {
     let sourceName: String
     let message: String
     let succeeded: Bool
-    var outputURL: URL? = nil
 
     var id: URL { sourceURL }
 
@@ -2664,6 +2687,7 @@ struct PhotoTaggerView: View {
     @State private var mediaKindsByURL: [URL: TaggedMediaKind] = [:]
     @State private var availabilityIssuesByURL: [URL: PhotoLibraryTransferIssue] = [:]
     @State private var libraryPreflightFailures: [PhotoLibraryPreflightFailure] = []
+    @State private var importedFileAccess: PhotoImportedFileAccess?
     @State private var exportDirectoryAccess: PhotoExportDirectoryAccess?
     @State private var expiredExportDirectoryURL: URL?
     @State private var exportsToPhotos = true
@@ -4623,8 +4647,12 @@ struct PhotoTaggerView: View {
         switch result {
         case .success(let rawURLs):
             let urls = PhotoTaggerFileImportSelectionPolicy.deduplicatedURLs(rawURLs)
+            // Acquire security-scoped access immediately inside fileImporter's
+            // onCompletion before releasing any prior selection.
+            let fileAccess = urls.isEmpty ? nil : PhotoImportedFileAccess(urls)
             cancelLibraryLoad(status: nil, resetPicker: false)
             clearSelectedMediaState(clearStatus: true)
+            importedFileAccess = fileAccess
             selectedURLs = urls
             let importedOrigins: [URL: PhotoInputOrigin] = Dictionary(
                 uniqueKeysWithValues: urls.map { ($0, .file) }
@@ -4821,7 +4849,7 @@ struct PhotoTaggerView: View {
             isLoadingLibrary: isLoadingLibrary,
             isProcessing: isProcessing,
             hasPendingPhotoSave: !savingResultIDs.isEmpty,
-            isImportingGPX: isImportingGPX || gpxCoordinateImport.isChoosing
+            isImportingGPX: isImportingGPX || gpxCoordinateImport.isChoosing || isImportingExternalGPX
         )
     }
 
@@ -4853,6 +4881,7 @@ struct PhotoTaggerView: View {
     private var canUndoPhotoEdits: Bool {
         photoUndoHistory.hasChanges && !isProcessing && !isLoadingLibrary
             && savingResultIDs.isEmpty && !isImportingGPX && !gpxCoordinateImport.isChoosing
+            && !isImportingExternalGPX
     }
 
     private var undoPhotoEditsButton: some View {
@@ -4948,29 +4977,6 @@ struct PhotoTaggerView: View {
                         Text("\(result.sourceName)：\(result.message)")
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                }
-                let outputURLs = locationRemovalResults.compactMap(\.outputURL)
-                if !outputURLs.isEmpty {
-                    #if os(iOS)
-                    PhotoTaggerShareButton(urls: outputURLs, sessionURL: appOwnedOutputSessionURL,
-                        directoryURL: exportDirectoryURL) {
-                        Label("导出已清除位置的副本", systemImage: "square.and.arrow.up")
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .modifier(ShutterMapActionControlStyle())
-                    .accessibilityIdentifier("photos.share-cleared-copies")
-                    #else
-                    Button {
-                        NSWorkspace.shared.activateFileViewerSelecting(outputURLs)
-                    } label: {
-                        Label("在访达中显示", systemImage: "folder")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .modifier(ShutterMapActionControlStyle())
-                    .accessibilityIdentifier("photos.show-cleared-copies")
-                    #endif
                 }
             }
             .font(.footnote)
@@ -7190,6 +7196,7 @@ struct PhotoTaggerView: View {
         mediaKindsByURL = [:]
         availabilityIssuesByURL = [:]
         libraryPreflightFailures = []
+        importedFileAccess = nil
         exportDirectoryAccess = nil
         expiredExportDirectoryURL = nil
         exportsToPhotos = true

@@ -187,7 +187,7 @@ struct ShutterMapApp: App {
     private var appContent: some View {
         RootView()
             #if os(macOS)
-            .handlesExternalEvents(preferring: [".gpx"], allowing: [])
+            .handlesExternalEvents(preferring: Set(["*"]), allowing: Set(["*"]))
             #endif
             .environmentObject(store)
             .environmentObject(recorder)

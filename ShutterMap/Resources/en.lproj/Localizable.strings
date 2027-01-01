@@ -48,14 +48,10 @@
 "匹配地点" = "Location Matching";
 "匹配并导出" = "Match & Export";
 "匹配并更新" = "Match & Update";
-"匹配拍摄时间与地点，并在确认后更新所选原文件" = "Match capture times to locations, then update the selected originals after confirmation.";
-"匹配拍摄时间与地点，并生成带位置信息的副本" = "Match capture times to locations and create copies with location metadata.";
 "匹配范围" = "Matching Range";
 "取消" = "Cancel";
 "可用地点" = "Available Locations";
 "同步 iCloud" = "Sync iCloud";
-"同步写入信息" = "Sync Metadata";
-"写入信息已同步到 iCloud。" = "Metadata synced to iCloud.";
 "地点已同步；写入信息同步未完成：%@" = "Locations synced. Metadata sync did not finish: %@";
 "下次自动重试：%@" = "Next automatic retry: %@";
 "同步完成后会自动显示最新日期。" = "The latest date will appear after syncing finishes.";
@@ -73,9 +69,7 @@
 "导入 GPX" = "Import GPX";
 "导入 GPX 后会显示在这里。" = "Imported GPX tracks appear here.";
 "导入 GPX，或在 iPhone 上开启全天候低功耗或定时定位。" = "Import a GPX file, or enable Low Power or Scheduled Location on iPhone.";
-"导入 GPX，或在移动设备上开启定位。" = "Import a GPX file, or enable location recording on iPhone.";
 "导出 GPX" = "Export GPX";
-"导出全部副本" = "Export All Copies";
 "导出副本" = "Export Copy";
 "导出含写入信息的原格式副本" = "Export Original-Format Copy with Metadata";
 "导出所选日期的 GPX" = "Export GPX for the selected date.";
@@ -102,7 +96,6 @@
 "时钟校正" = "Clock Adjustment";
 "显示这个保存地点的详细信息" = "Show details for this saved point.";
 "暂无轨迹" = "No Tracks";
-"更新所选媒体？" = "Update Selected Media?";
 "本月没有轨迹" = "No Tracks This Month";
 "正在写入…" = "Writing…";
 "正在准备轨迹…" = "Preparing Track…";
@@ -141,7 +134,6 @@
 "相机时间准确时保持“无”。" = "Keep this set to None when the camera clock is accurate.";
 "确认更新" = "Update";
 "iPhone 记录的地点同步后会自动显示" = "Locations recorded on iPhone appear after syncing.";
-"立即同步 iCloud" = "Sync iCloud Now";
 "第 %lld 个，共 %lld 个" = "%lld of %lld";
 "网址" = "Website";
 "网站" = "Website";
@@ -163,8 +155,6 @@
 "选择地点序号" = "Select Point Number";
 "选择相机时区" = "Select Camera Time Zone";
 "邮箱" = "Email";
-"静止更新间隔" = "Stationary Update Interval";
-"静止定位间隔" = "Stationary Location Interval";
 "静止记录间隔" = "Stationary Interval";
 
 /* Dynamic labels and status messages. */
@@ -182,9 +172,6 @@
 "不同步" = "Sync Off";
 "仅本机时不同步" = "iCloud sync is off when storage is set to On This Device.";
 "选择“仅本机”后，GPX 文件保存在当前设备，写入信息不再同步到 iCloud。此前上传的云端内容不会自动删除。" = "On This Device saves GPX files on this device and stops syncing photo metadata entries to iCloud. Content previously uploaded to iCloud is not deleted automatically.";
-"写入信息同步较慢" = "Metadata Sync Is Taking Longer";
-"暂停写入信息同步" = "Pause Metadata Sync";
-"写入信息同步仍在进行，完成后会自动更新。可点按右侧暂停。" = "Metadata sync is still running and will update when finished. Tap the status to pause.";
 "轻点选择地点保存位置" = "Tap to choose where locations are stored.";
 "未能完成 iCloud 同步，请检查 iCloud 登录与网络后重试。" = "iCloud sync could not be completed. Check your iCloud sign-in and network connection, then try again.";
 "另一个 iCloud 同步正在进行，请稍后重试。" = "Another iCloud sync is in progress. Try again shortly.";
@@ -213,7 +200,6 @@
 "已定位媒体" = "Located Media";
 "无法读取媒体" = "Unable to Read Media";
 "媒体没有可识别的拍摄时间" = "The media has no recognizable capture time.";
-"支持 JPEG、HEIC、HEIF、PNG、TIFF、MOV、MP4 和 M4V" = "Supported formats: JPEG, HEIC, HEIF, PNG, TIFF, MOV, MP4, and M4V.";
 "无法创建输出文件" = "Unable to create the output file.";
 "该图片无法在不重编码的情况下写入元数据" = "Metadata cannot be written to this image without re-encoding it.";
 "此图片无法无损写入文件位置；存入或覆盖 Apple 照片时仍可写入图库位置。" = "This image cannot receive file-based location metadata without re-encoding. Its Photos library location can still be updated when saved to or replaced in Photos.";
@@ -223,8 +209,6 @@
 "视频质量校验失败，原视频未修改" = "Video quality verification failed. The original video was not changed.";
 "没有修改照片图库的权限" = "ShutterMap does not have permission to modify the photo library.";
 "已更新视频位置，画质未改变" = "Video location updated without changing visual quality.";
-"已更新图库位置，原图格式与画质未改变" = "Photo library location updated without changing the original format or quality.";
-"已更新图库位置；含写入信息的副本可另行导出" = "Photo library location updated. A copy containing the written metadata can be exported separately.";
 "已更新图库位置；原片尺寸较大，未重编码当前版本。含写入信息的副本可另行导出。" = "Photo library location updated. The original is large, so its current version was not re-encoded. A copy containing the written metadata can be exported separately.";
 "已更新 Apple 照片当前版本" = "The current Photos version was updated.";
 "没有添加到照片图库的权限" = "ShutterMap does not have permission to add to the photo library.";
@@ -263,30 +247,13 @@
 "无法导入地点：%@" = "Unable to import locations: %@";
 "地点存储已变化，请重新导入 GPX。" = "Location storage changed. Import the GPX file again.";
 "更新中…" = "Updating…";
-"尚未更新 · %@" = "Not Updated · %@";
-"更新失败 · %@" = "Update Failed · %@";
 "剩余 %lld 小时" = "%lld Hours Remaining";
 "剩余 %lld 小时 %lld 分钟" = "%lld Hours %lld Minutes Remaining";
 "剩余 %lld 分钟" = "%lld Minutes Remaining";
-"按间隔尝试获取一次位置并更新 GPX。无网络但能接收卫星信号时仍可能定位；iOS 可能延后，打开 App 会补做。" = "Attempts one location at each interval and updates GPX. It may still locate without a network when satellite signals are available; iOS may delay it, and opening the app catches up.";
-"在选定时长内持续使用高精度定位。耗电较高，到时自动停止并更新 GPX。" = "Uses high-accuracy location continuously for the selected duration. It consumes more power, stops automatically, and then updates GPX.";
 "了解全天候低功耗" = "About Low Power";
 "了解定时定位" = "About Scheduled Location";
 "了解连续记录" = "About Continuous Recording";
-"移动、到达或离开时低功耗保存地点并更新 GPX；静止达到设定间隔时再请求一次位置。后台需要“始终允许”定位。" = "Saves low-power locations when you move, arrive, or leave, and updates GPX. When stationary for the selected interval, it requests one location. Background use requires Always location access.";
-"移动、到达或离开时保存地点；低精度后台定位按所选间隔补充静止记录。后台需要“始终允许”定位。" = "Saves locations when you move, arrive, or leave. A low-accuracy background session adds stationary records at the selected interval. Background use requires Always location access.";
-"移动、到达或离开时保存地点；静止达到设定间隔时再请求一次位置。它不会持续使用 GPS，iOS 可能延后执行。" = "Saves locations when you move, arrive, or leave. When stationary for the selected interval, it requests one location. GPS is not used continuously, and iOS may delay execution.";
-"移动、到达或离开时保存地点；静止达到设定间隔时再请求一次位置。它不会持续使用高精度 GPS，iOS 可能延后执行。" = "Saves locations when you move, arrive, or leave. When stationary for the selected interval, it requests one location. High-accuracy GPS is not used continuously, and iOS may delay execution.";
-"移动、到达或离开时保存地点；低精度后台定位按所选间隔补充静止记录，不持续使用高精度 GPS。iOS 仍可能短暂合并更新。" = "Saves locations when you move, arrive, or leave. A low-accuracy background session adds stationary records at the selected interval without continuously using high-accuracy GPS. iOS may still briefly coalesce updates.";
-"移动、到达或离开时短暂定位。无蜂窝或 Wi-Fi 信号时可能延迟或漏点；静止时不持续使用 GPS。" = "Briefly locates when you move, arrive, or leave. Updates may be delayed or missed without cellular or Wi-Fi signals; GPS does not run continuously while stationary.";
-"移动、到达或离开时短暂定位。无蜂窝或 Wi-Fi 信号时可能延迟或漏点；静止时不持续使用 GPS，相近地点按间隔合并。" = "Briefly locates when you move, arrive, or leave. Updates may be delayed or missed without cellular or Wi-Fi signals; GPS does not run continuously while stationary, and nearby points are merged by interval.";
-"后台记录需要“始终允许”定位；否则仅在打开 App 时工作。" = "Background recording requires Always location access; otherwise it works only while the app is open.";
-"后台定位不可用。请关闭低电量模式，并开启“后台 App 刷新”。" = "Background location is unavailable. Turn off Low Power Mode and enable Background App Refresh.";
-"选定时长内持续使用高精度定位。无网络但能接收卫星信号时仍可记录；耗电较高，到时自动停止。" = "Uses high-accuracy location continuously for the selected duration. It can still record without a network when satellite signals are available; it uses more power and stops automatically.";
-"已开启，但日记式后台记录需要在系统设置中选择“始终允许”定位。当前只会在打开 App 时工作。" = "Diary-style background recording is on, but it requires Always location access in Settings. It currently works only while the app is open.";
-"已开启，但后台记录和静止更新需要在系统设置中选择“始终允许”定位。当前会在打开 App 时补做。" = "This mode is on, but background and stationary updates require Always location access in Settings. ShutterMap will currently catch up when opened.";
 "后台位置当前不可用。请关闭低电量模式，并在系统设置中开启后台 App 刷新。" = "Background location is unavailable. Turn off Low Power Mode and enable Background App Refresh in Settings.";
-"已保留开启选择，但后台位置当前不可用。请关闭低电量模式，并在系统设置中开启后台 App 刷新。" = "Your choice remains on, but background location is unavailable. Turn off Low Power Mode and enable Background App Refresh in Settings.";
 "前后 %lld 小时" = "±%lld Hours";
 "前后 %.1f 小时" = "±%.1f Hours";
 "无" = "None";
@@ -297,12 +264,6 @@
 "下一个地点" = "Next Point";
 "地点" = "Point";
 "起点" = "Start";
-"在移动、到达或离开时低功耗记录位置，静止超过设定间隔后通过系统可用的 GPS 等来源请求一次高精度定位；定时定位则按固定间隔主动定位，无网络时全天候低功耗可能延迟、精度下降或无法更新。" = "Records movement, arrivals, and departures using low power, then requests one high-accuracy fix from available sources such as GPS after the selected stationary interval; Scheduled Location instead requests a fix at every interval, while All-Day Low Power may be delayed, less accurate, or unavailable without a network.";
-"以低精度后台定位记录移动，并按设定间隔补充静止点；不同于定时定位，它持续保持低功耗定位，无网络时仍可使用 GPS，但可能更慢或精度下降。" = "Keeps a low-accuracy background session to record movement and add stationary points at the selected interval. Unlike Scheduled Location, it remains active in a power-friendly mode; GPS can still work without a network, but fixes may be slower or less accurate.";
-"系统检测到明显移动、到达或离开时，短暂定位并保存地点；静止时不持续使用 GPS，也不按固定小时补点。无蜂窝或 Wi-Fi 信号时，移动检测可能延迟或漏点；需要按时间记录请使用“定时定位”。" = "Briefly locates and saves a point when iOS detects significant movement, arrival, or departure. GPS does not remain active while stationary, and this mode does not add points on a fixed hourly schedule. Movement detection may be delayed or missed without cellular or Wi-Fi signals; use Scheduled Location for time-based attempts.";
-"系统检测到明显移动、到达或离开时记录位置；静止达到设定间隔时沿用上次地点补记时间，不启动 GPS。无蜂窝或 Wi-Fi 信号时，移动检测可能延迟。" = "Records a location when iOS detects significant movement, arrival, or departure. At the stationary interval it timestamps the last location without starting GPS. Movement detection may be delayed without cellular or Wi-Fi signals.";
-"请选择“始终允许”定位，才能在后台记录。" = "Choose Always Location Access to record in the background.";
-"请关闭低电量模式，并开启“后台 App 刷新”。" = "Turn off Low Power Mode and enable Background App Refresh.";
 "记录点" = "Point";
 "终点" = "End";
 "有效 GPX 记录点" = "Saved GPX Point";
@@ -311,7 +272,6 @@
 
 /* Workspace cards and supporting copy. */
 "照片匹配" = "Photo Matching";
-"存储与同步" = "Storage & Sync";
 "购买" = "Purchase";
 "选择来源" = "Choose Source";
 "匹配与导出" = "Match & Export";
@@ -344,7 +304,6 @@
 "了解输出方式" = "About Output";
 "%@说明" = "About %@";
 "了解写入信息" = "About Metadata";
-"照片以副本写入元数据；MOV、MP4 和 M4V 只更新容器信息，不处理画面或声音。" = "Photos receive metadata in exported copies. MOV, MP4, and M4V files only receive container metadata; video and audio are not processed.";
 "验证成功后替换原文件；Apple 照片中的视频只更新位置，不转码。" = "Replaces originals only after verification. Videos in Photos only receive location updates and are not transcoded.";
 "正在导入…" = "Importing…";
 "没有可导入的新地点。" = "No new locations were found to import.";
@@ -363,19 +322,14 @@
 "这个文件中的地点已经存在，或没有可导入的新地点。" = "The locations in this file already exist, or it contains no new locations.";
 "无法打开 GPX" = "Unable to Open GPX";
 "重试同步" = "Retry Sync";
-"重试同步写入信息" = "Retry Metadata Sync";
 "查看重试时间" = "View Retry Time";
-"查看写入信息重试时间" = "View Metadata Retry Time";
 "立即同步" = "Sync Now";
-"正在同步写入信息…" = "Syncing Metadata…";
 "了解 iCloud 同步" = "About iCloud Sync";
 "了解照片匹配设置" = "About Photo Matching";
 "了解地点保存位置" = "About Location Storage";
 "了解 GPX 文件保存方式" = "About GPX File Organization";
 "了解地图坐标" = "About Map Coordinates";
 "了解时钟校正" = "About Clock Correction";
-"相机时间用于校正照片时间；匹配范围决定照片前后多长时间内可匹配地点。相机时钟准确时无需校正。" = "Camera Time corrects photo timestamps. Matching Range controls how far before and after a photo time a location can be matched. No adjustment is needed when the camera clock is accurate.";
-"%@（与原文件同文件夹；处理时验证写入权限）" = "%@ (same folder as the originals; write access is checked during processing)";
 "载入 Apple 照片超时，已取消。请在“照片”中确认原片可用后重试。" = "Photos loading timed out and was canceled. Confirm that the originals are available in Photos, then try again.";
 "准备 Apple 照片超时，已取消；尚未开始读取所选项目。请重新选择后重试。" = "Preparing Photos timed out and was canceled before the selected items began loading. Select them again and retry.";
 "已导入 %lld 个地点。现在可以在轨迹中查看，也可以在设置中按日、周、月或单个文件重新整理 GPX。" = "Imported %lld locations. View them in Tracks, or reorganize the GPX by day, week, month, or as a single file in Settings.";
@@ -443,9 +397,7 @@
 "另有 %lld 个文件" = "%lld more files";
 "其他分组中没有需要清理的 GPX 文件。" = "There are no GPX files from other groupings to remove.";
 "这些文件已经不存在，没有执行删除。" = "These files no longer exist. Nothing was deleted.";
-"媒体载入失败，请检查照片权限或 iCloud 下载状态。" = "Unable to load the media. Check Photos access and its iCloud download status.";
 "未授予照片图库访问权限；仍可选择并导出副本，但无法读取图库原名或更新原项目。" = "Photos library access was not granted. You can still select and export copies, but ShutterMap cannot read library filenames or update the original items.";
-"未能取得可读取的媒体。请检查“照片”权限、iCloud 原片状态或媒体格式。" = "Readable media could not be obtained. Check Photos access, the iCloud original status, or the media format.";
 "无法读取 Apple 照片标识，请导出副本" = "The Photos identifier could not be read. Export a copy instead.";
 "未更新：无法在不转码的情况下写入视频位置" = "Not updated: the video location cannot be written without transcoding.";
 "未更新：此图片无法在不重编码的情况下写入位置" = "Not updated: this image cannot receive a location without re-encoding.";
@@ -456,7 +408,6 @@
 /* Database diagnostics and remaining runtime-formatted text. */
 "%.5f, %.5f · 相差 %.0f 分钟" = "%.5f, %.5f · %.0f min apart";
 "%@，第 %lld 个，%@，%@" = "%@, point %lld, %@, %@";
-"%lld 张照片 · %lld 个视频" = "%lld photos · %lld videos";
 "SQLite 快照失败（step %lld，finish %lld，close %lld）" = "SQLite snapshot failed (step %lld, finish %lld, close %lld)";
 "SQLite 错误 %lld" = "SQLite error %lld";
 "quick_check 无有效结果：SQLite %lld" = "quick_check returned no valid result: SQLite %lld";
@@ -471,22 +422,15 @@
 "备份代际不匹配" = "The backup generation does not match.";
 "备份代际为空" = "The backup generation is empty.";
 "备份缺少清空代际" = "The backup is missing its reset generation.";
-"完成：%lld 个项目已写入位置，%lld 个未处理。" = "Finished: %lld items received a location; %lld were not processed.";
 "完成：%lld 个项目已写入位置；%lld 张图片需存入 Apple 照片后写入位置。" = "Finished: %lld items received a location; %lld images must be saved to Photos before their location can be written.";
-"完成：%lld 个项目已更新，%lld 个未更新。" = "Finished: %lld items updated; %lld not updated.";
 "完整性检查返回空结果" = "The integrity check returned an empty result.";
 "已确认“%@”分组的文件包含全部地点。将删除 ShutterMap 为其他分组生成的以下文件：\n%@%@\n\n应用内地点、当前分组的 GPX 文件、照片及其他文档均会保留。" = "Files in the “%@” grouping contain all locations. ShutterMap will delete these files it created for other groupings:\n%@%@\n\nLocations in ShutterMap, GPX files in the current grouping, photos, and other documents will be kept.";
-"已载入 %lld 个项目，%lld 个失败。" = "Loaded %lld items; %lld failed.";
 "已匹配地点，但无法生成输出：%@" = "A location was matched, but output could not be created: %@";
 "此图片的实际格式暂不支持无损写入：%@" = "This image's actual format does not currently support lossless metadata writing: %@";
-"%lld 个已匹配但未能生成输出" = "%lld matched but could not produce output";
 "已匹配并更新图库位置；原图格式与画质未改变" = "Matched and updated the library location; the original format and quality were unchanged.";
 "已更新 Live Photo 图库位置；照片与动态部分均未重编码" = "Updated the Live Photo library location; neither the photo nor motion component was re-encoded.";
 "已更新图库位置；原图内容未改写" = "Updated the library location; the original image content was not rewritten.";
-"已载入 %lld 个项目；%lld 个未能取得可读取的媒体，未参与匹配。" = "Loaded %lld items; %lld could not be read and were excluded from matching.";
 "%lld 个原片尚未在本机可用；已保留图库拍摄时间用于匹配。导出副本前，请在 Apple“照片”中完成下载或检查 iCloud 同步。" = "%lld originals are not yet available on this device. Their Photos capture times remain available for matching. Before exporting copies, download them in Photos or check iCloud sync.";
-"%lld 个项目因照片权限受限而无法读取。" = "%lld items could not be read because Photos access is restricted.";
-"%lld 个项目未能取得可读取的媒体内容。" = "%lld items did not provide readable media content.";
 "未能取得可读取的媒体。请检查“照片”权限或媒体格式。" = "Readable media could not be obtained. Check Photos access or the media format.";
 "待恢复快照未通过完整性检查" = "The pending recovery snapshot failed its integrity check.";
 "恢复后的数据库未通过完整性检查" = "The recovered database failed its integrity check.";
@@ -584,16 +528,12 @@
 "按记录时间和序号快速选择上一个或下一个地点。" = "Move through points by recording time and number.";
 "多种分组" = "Flexible Grouping";
 "GPX 可保存为单个文件，或按日、周、月整理。" = "Use one GPX file or group files by day, week, or month.";
-"为照片与视频匹配地点" = "Match Photos and Videos";
-"依据拍摄时间匹配最近记录点，并按需写入地点与创作者信息。" = "Match capture times, then add location and creator details.";
 "时间匹配" = "Time Matching";
 "使用拍摄时间、时区与时钟偏差寻找最近地点。" = "Use capture time, time zone, and clock offset to find the nearest location.";
 "位置写入" = "Write Location";
 "为支持的照片与视频写入准确的拍摄地点。" = "Add an accurate location to supported photos and videos.";
 "创作者信息" = "Creator Information";
 "可选写入作者、邮箱、网站与版权信息。" = "Optionally add author, email, website, and copyright.";
-"原件保护" = "Protect Originals";
-"可先导出副本；替换原件前会进行确认与结果校验。" = "Export a copy first; replacing an original requires confirmation.";
 "隐私与同步，由你掌控" = "Your Privacy, Your Control";
 "地点、照片、视频与写入信息仅在你的设备和私人 iCloud 中处理，开发者无法访问。" = "Your data stays on your devices and in your private iCloud—not with the developer.";
 "私人 iCloud" = "Private iCloud";
@@ -607,14 +547,10 @@
 
 /* RAW matching and non-destructive sidecars. */
 "%lld 个 RAW" = "%lld RAW files";
-"%lld 个 RAW 已生成 XMP" = "%lld RAW files received XMP sidecars";
-"%lld 个媒体已写入位置" = "%lld media items received a location";
-"%lld 个未处理" = "%lld not processed";
 "%lld 张图片需在 Apple 照片中写入位置" = "%lld images need their location written in Photos";
 "处理已停止；已完成的 %lld 个更新仍然有效。" = "Processing stopped. The %lld completed updates remain in effect.";
 "完成：%@。" = "Finished: %@.";
 "导出 XMP" = "Export XMP";
-"导出 XMP（视频仅匹配）" = "Export XMP (Videos Match Only)";
 "导出 XMP（部分媒体仅匹配）" = "Export XMP (Some Media Match Only)";
 "导出副本（部分媒体仅匹配）" = "Export Copies (Some Media Match Only)";
 "仅匹配位置（不导出副本）" = "Match Locations Only (No Copies)";
@@ -635,8 +571,6 @@
 "无法写入所选文件夹，请选择其他导出位置。" = "The selected folder is not writable. Choose a different export location.";
 "无法准备临时文件，请重试。" = "Unable to prepare temporary files. Please try again.";
 "匹配完成后将直接写入此文件夹，不再使用分享菜单。" = "Matched results are written directly to this folder instead of using the Share menu.";
-"%@（默认）" = "%@ (Default)";
-"尚未选择（导出时选择）" = "Not Selected (Choose When Exporting)";
 "导出位置：%@" = "Export location: %@";
 "同名 XMP 已存在，未覆盖" = "A same-named XMP already exists and was not overwritten.";
 "同名导出文件已存在，未覆盖" = "A same-named exported file already exists and was not overwritten.";
@@ -650,7 +584,6 @@
 "导出失败：%@" = "Export failed: %@";
 "此 PNG 含有无法安全合并的内嵌 XMP，原文件未修改，也未生成副本" = "This PNG contains embedded XMP that cannot be merged safely. The original was not modified and no copy was created.";
 "RAW 原文件始终不会被修改；文件 RAW 生成同名 XMP，Apple 照片 RAW 在更新模式下只更新图库位置。" = "RAW originals are never modified. File-based RAW creates a same-named XMP sidecar; RAW in Photos only updates the library location in Update mode.";
-"RAW 原文件始终不会被修改；从“文件”选择的 RAW 只会生成同名 XMP 旁车文件。" = "RAW originals are never modified. RAW selected from Files only creates a same-named XMP sidecar.";
 "RAW 原文件未修改；只会更新 Apple 照片中的图库位置。" = "The RAW original was not modified; only its Photos library location is updated.";
 "RAW 原文件未修改；已生成同名 XMP 旁车文件。" = "The RAW original was not modified; a same-named XMP sidecar was created.";
 "RAW 原文件不会被修改，请改为导出 XMP" = "The RAW original will not be modified. Export an XMP sidecar instead.";
@@ -743,7 +676,6 @@
 "清除位置信息" = "Remove Location";
 "正在清除位置…" = "Removing Location…";
 "已清除 %lld 项，未清除 %lld 项" = "Completed: %lld · Unchanged: %lld";
-"导出已清除位置的副本" = "Export Copies Without GPS";
 "未处理视频" = "Video left unchanged";
 "无法读取照片标识，请重新选择照片" = "The Photos identifier is unavailable. Select the photo again.";
 "已清除图库位置，原始文件不变" = "Library location removed; original file unchanged";
@@ -753,7 +685,6 @@
 
 "收起详情" = "Hide Details";
 "查看详情" = "Show Details";
-"在访达中显示" = "Show in Finder";
 
 "RAW 原文件不支持清除内嵌信息，原文件未修改。" = "Embedded metadata cannot be cleared from RAW originals. The original was not changed.";
 "暂不支持清除视频信息，原视频未修改。" = "Clearing video metadata is not supported. The original was not changed.";
@@ -828,8 +759,6 @@
 
 "已撤回 %lld 个项目。" = "Changes undone: %lld.";
 
-
-
 "撤回上一步操作？" = "Undo the last action?";
 
 "可撤回 %lld 步" = "Undo steps available: %lld";
@@ -837,7 +766,7 @@
 "选择要清除的信息" = "Choose information to clear";
 "清除写入信息" = "Clear Written Metadata";
 "全部清除" = "Clear Both";
-"已清除写入信息" = "Written metadata cleared";
+"已清除写入信息" = "Written Info Removed";
 "已清除位置和写入信息" = "Location and written metadata cleared";
 "从“照片”选择的视频仅更新位置，不导出副本。\n要导出视频，请先存到“文件”，再从“文件”选择。" = "Videos selected from Photos only have their locations updated; no video copies are exported.\nTo export a video, save it to Files, then select it from Files.";
 "原片未载入的项目只更新位置，不改动原片。" = "Items without loaded originals only get location updates. Originals stay unchanged.";
@@ -881,7 +810,6 @@
 "；" = "; ";
 
 "已处理 %lld 项，未处理 %lld 项" = "Processed %lld items; could not process %lld items";
-
 
 "已清除所选信息" = "Selected information removed";
 
@@ -1069,3 +997,12 @@
 "清除会直接修改所选文件，并更新图库中的当前版本（即使选择了“导出副本”）；图库中未修改的原片仍可能保留相关信息。可点“撤回”恢复。" = "Clearing modifies the selected files directly and updates the current version in Photos even when Export Copy is selected. Unmodified originals in Photos may still retain the original information. Use Undo to restore them.";
 "开源版本" = "Open-Source Build";
 "GPLv3 开源免费版" = "GPLv3 Free Open-Source";
+
+"已清除信息" = "Info Removed";
+"重新启用 iCloud 同步" = "Re-enable iCloud Sync";
+"重新启用 iCloud 同步？" = "Re-enable iCloud Sync?";
+"保留本机地点并重新启用" = "Keep Local Locations & Re-enable";
+"清除本机缓存并重新启用" = "Clear Local Cache & Re-enable";
+"检测到此前在系统设置中清除了 ShutterMap 的 iCloud 地点数据。请选择是否保留本机已保存的地点并重新同步到 iCloud，或清除本机缓存后从空白重新开始。" = "ShutterMap’s iCloud location data was previously cleared in System Settings. Choose whether to keep locations saved on this device and sync them to iCloud again, or clear the local cache and start fresh.";
+"检测到此前在系统设置中清除了 ShutterMap 的 iCloud 地点数据。确认后将重新创建 iCloud 地点同步空间并恢复同步。" = "ShutterMap’s iCloud location data was previously cleared in System Settings. Confirm to recreate the iCloud location sync space and resume syncing.";
+"无法清除本机缓存，未能重新启用 iCloud 同步" = "Could not clear the local cache, so iCloud sync was not re-enabled.";

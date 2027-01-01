@@ -368,6 +368,7 @@ struct SettingsView: View {
         MetadataCloudSyncService.AutomaticRefreshDeferralLease?
     @State private var storageModeMessage: String?
     @State private var cloudRefreshMessage: String?
+    @State private var isShowingLocationZoneRecoveryConfirmation = false
     @State private var gpxCleanupPlan: DailyGPXExportService.CleanupPlan?
     @State private var gpxCleanupMessage: String?
     @State private var isPreparingGPXCleanup = false
@@ -462,6 +463,30 @@ struct SettingsView: View {
             } message: {
                 Text(cloudRefreshMessage ?? "")
             }
+            .confirmationDialog(
+                "重新启用 iCloud 同步？",
+                isPresented: $isShowingLocationZoneRecoveryConfirmation,
+                titleVisibility: .visible
+            ) {
+                if store.points.isEmpty {
+                    Button("重新启用 iCloud 同步") {
+                        startLocationZoneRecovery(mode: .keepLocalDataAndReenable)
+                    }
+                    .accessibilityIdentifier("settings.cloudRecoverZone.confirm")
+                } else {
+                    Button("保留本机地点并重新启用") {
+                        startLocationZoneRecovery(mode: .keepLocalDataAndReenable)
+                    }
+                    .accessibilityIdentifier("settings.cloudRecoverZone.keepLocal")
+                    Button("清除本机缓存并重新启用", role: .destructive) {
+                        startLocationZoneRecovery(mode: .clearLocalCacheAndReenable)
+                    }
+                    .accessibilityIdentifier("settings.cloudRecoverZone.clearLocal")
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text(locationZoneRecoveryConfirmationMessage)
+            }
             .productIntroduction(isPresented: $isShowingProductIntroduction) {}
             #if os(macOS)
             .sheet(isPresented: $purchase.isShowingSettingsWindowOffer) {
@@ -487,8 +512,14 @@ struct SettingsView: View {
             .onChange(of: settings.locationStorageMode) { _, mode in
                 if !mode.usesICloud {
                     cloudRefreshMessage = nil
+                    isShowingLocationZoneRecoveryConfirmation = false
                     cloudProgressWindow.reset()
                     cloudProgressWindowExpired = false
+                }
+            }
+            .onChange(of: cloud.requiresLocationZoneRecovery) { _, required in
+                if !required {
+                    isShowingLocationZoneRecoveryConfirmation = false
                 }
             }
     }
@@ -868,8 +899,21 @@ struct SettingsView: View {
                     .font(ShutterMapDesign.rowDetailFont)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, showsLocationZoneRecoveryAction ? 4 : 8)
                     .accessibilityIdentifier("settings.cloudFailureReason")
+            }
+            if showsLocationZoneRecoveryAction {
+                Button {
+                    isShowingLocationZoneRecoveryConfirmation = true
+                } label: {
+                    Text("重新启用 iCloud 同步")
+                        .font(ShutterMapDesign.rowDetailFont.weight(.medium))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+                .disabled(cloudActionIsDisabled || cloudSyncCanBeStopped)
+                .padding(.bottom, 8)
+                .accessibilityIdentifier("settings.cloudRecoverZone")
             }
         }
         // Form applies insets to its direct row, not the nested storage row.
@@ -896,7 +940,7 @@ struct SettingsView: View {
                     Image(systemName: "arrow.clockwise")
                         .accessibilityHidden(true)
                 }
-                Text(cloudStatusButtonLabel(for: presentation))
+                Text(presentation.label)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(minHeight: 44)
@@ -923,17 +967,15 @@ struct SettingsView: View {
         )
     }
 
-    private func cloudStatusButtonLabel(
-        for presentation: SettingsCloudStatusPresentation
-    ) -> String {
-        guard !displayedStorageMode.usesICloud else { return presentation.label }
-        switch presentation {
-        case .syncing: return L10n.text("正在同步写入信息…")
-        case .continuing: return L10n.text("写入信息同步较慢")
-        case .waitingToStop: return L10n.text("暂停写入信息同步")
-        case .failed: return L10n.text("重试同步写入信息")
-        default: return presentation.label
+    private var showsLocationZoneRecoveryAction: Bool {
+        displayedStorageMode.usesICloud && cloud.requiresLocationZoneRecovery
+    }
+
+    private var locationZoneRecoveryConfirmationMessage: String {
+        if store.points.isEmpty {
+            return L10n.text("检测到此前在系统设置中清除了 ShutterMap 的 iCloud 地点数据。确认后将重新创建 iCloud 地点同步空间并恢复同步。")
         }
+        return L10n.text("检测到此前在系统设置中清除了 ShutterMap 的 iCloud 地点数据。请选择是否保留本机已保存的地点并重新同步到 iCloud，或清除本机缓存后从空白重新开始。")
     }
 
     private var cloudStatusDetailMessage: String? {
@@ -950,12 +992,9 @@ struct SettingsView: View {
             }
             return message
         }
-        if displayedStorageMode.usesICloud,
-           case .unavailable(let message) = cloud.status { return message }
+        if case .unavailable(let message) = cloud.status { return message }
         if cloudStatusPresentation == .continuing {
-            return displayedStorageMode.usesICloud
-                ? L10n.text("同步仍在进行，完成后会自动更新。可点按右侧暂停。")
-                : L10n.text("写入信息同步仍在进行，完成后会自动更新。可点按右侧暂停。")
+            return L10n.text("同步仍在进行，完成后会自动更新。可点按右侧暂停。")
         }
         return nil
     }
@@ -1324,32 +1363,19 @@ struct SettingsView: View {
             return L10n.text("仅本机时不同步")
         }
         if cloudSyncCanBeStopped {
-            return displayedStorageMode.usesICloud
-                ? L10n.text("暂停本次同步")
-                : L10n.text("暂停写入信息同步")
+            return L10n.text("暂停本次同步")
         }
-        if settings.locationStorageMode.usesICloud {
-            if cloud.userInitiatedRetryWaitMessage != nil {
-                return L10n.text("查看重试时间")
-            }
+        if cloud.userInitiatedRetryWaitMessage != nil
+            || metadataCloud.userInitiatedRetryWaitMessage != nil {
+            return L10n.text("查看重试时间")
         }
-        if metadataCloud.userInitiatedRetryWaitMessage != nil {
-            return settings.locationStorageMode.usesICloud
-                ? L10n.text("查看重试时间")
-                : L10n.text("查看写入信息重试时间")
-        }
-        if settings.locationStorageMode.usesICloud,
-           case .unavailable = cloud.status {
+        if case .unavailable = cloud.status {
             return L10n.text("重试同步")
         }
         if case .unavailable = metadataCloud.status {
-            return settings.locationStorageMode.usesICloud
-                ? L10n.text("重试同步")
-                : L10n.text("重试同步写入信息")
+            return L10n.text("重试同步")
         }
-        return settings.locationStorageMode.usesICloud
-            ? L10n.text("立即同步")
-            : L10n.text("同步写入信息")
+        return L10n.text("立即同步")
     }
 
     private var storageModeControlIsDisabled: Bool {
@@ -1412,15 +1438,12 @@ struct SettingsView: View {
             stopICloudRefresh()
             return
         }
-        if settings.locationStorageMode.usesICloud,
-           let waitMessage = cloud.userInitiatedRetryWaitMessage {
+        if let waitMessage = cloud.userInitiatedRetryWaitMessage {
             cloudRefreshMessage = waitMessage
             return
         }
         if let waitMessage = metadataCloud.userInitiatedRetryWaitMessage {
-            if settings.locationStorageMode.usesICloud {
-                cloud.requestLifecycleRefresh()
-            }
+            cloud.requestLifecycleRefresh()
             cloudRefreshMessage = waitMessage
             return
         }
@@ -1448,9 +1471,8 @@ struct SettingsView: View {
 
             // The shared CloudKit arbiter serializes both passes. Confirm the
             // location retry even if the metadata request later times out.
-            let usesLocationCloud = settings.locationStorageMode.usesICloud
             let outcome = await SettingsCloudRefreshSequence.run(
-                usesLocationCloud: usesLocationCloud,
+                usesLocationCloud: true,
                 canContinue: {
                     cloud.userRequestStopGeneration == locationStopGeneration
                         && metadataCloud.userRequestStopGeneration == metadataStopGeneration
@@ -1472,15 +1494,70 @@ struct SettingsView: View {
                 cloudRefreshMessage = cloudRefreshFailureMessage
                 return
             }
-            guard applyMetadataRefreshResult(
+            _ = applyMetadataRefreshResult(
                 outcome.metadataResult,
                 locationSucceeded: outcome.locationSucceeded
-            ) else { return }
-            if !usesLocationCloud {
-                cloudRefreshMessage = L10n.text(
-                    "写入信息已同步到 iCloud。"
-                )
+            )
+        }
+    }
+
+    private func startLocationZoneRecovery(
+        mode: CloudSyncService.LocationZoneRecoveryMode
+    ) {
+        guard settings.locationStorageMode.usesICloud,
+              cloud.requiresLocationZoneRecovery,
+              !cloudActionIsDisabled,
+              !cloudSyncCanBeStopped else { return }
+        if let waitMessage = cloud.userInitiatedRetryWaitMessage {
+            cloudRefreshMessage = waitMessage
+            return
+        }
+        cloudProgressWindow.reset()
+        cloudProgressWindow.beginIfNeeded()
+        cloudProgressWindowExpired = false
+        let locationStopGeneration = cloud.userRequestStopGeneration
+        let metadataStopGeneration = metadataCloud.userRequestStopGeneration
+        let sessionID = cloudRefreshSession.begin()
+        let metadataLease = metadataCloud.beginAutomaticRefreshDeferral()
+        cloudRefreshMetadataLease = metadataLease
+        cloudRefreshTask = Task {
+            defer {
+                metadataCloud.endAutomaticRefreshDeferral(metadataLease)
+                if cloudRefreshSession.finish(sessionID) {
+                    cloudRefreshTask = nil
+                    cloudRefreshMetadataLease = nil
+                }
             }
+            guard !Task.isCancelled,
+                  cloudRefreshSession.isCurrent(sessionID) else { return }
+            settings.refreshICloudSettingsIfNeeded()
+            let outcome = await SettingsCloudRefreshSequence.run(
+                usesLocationCloud: true,
+                canContinue: {
+                    cloud.userRequestStopGeneration == locationStopGeneration
+                        && metadataCloud.userRequestStopGeneration == metadataStopGeneration
+                },
+                refreshLocation: {
+                    await cloud.reestablishLocationZoneForUserInteraction(mode: mode)
+                },
+                refreshMetadata: {
+                    await metadataCloud.refreshResultForUserInteraction(
+                        automaticRefreshDeferralLease: metadataLease
+                    )
+                }
+            )
+            guard !Task.isCancelled,
+                  cloudRefreshSession.isCurrent(sessionID),
+                  cloud.userRequestStopGeneration == locationStopGeneration,
+                  metadataCloud.userRequestStopGeneration == metadataStopGeneration else { return }
+            if outcome.locationSucceeded == false, !cloud.hasActiveSync {
+                cloudRefreshMessage = cloudRefreshFailureMessage
+                return
+            }
+            _ = applyMetadataRefreshResult(
+                outcome.metadataResult,
+                locationSucceeded: outcome.locationSucceeded
+            )
         }
     }
 

@@ -458,12 +458,44 @@ enum LocationStorageMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum MetadataTextNormalization {
+    /// Trims outer whitespace and collapses internal tabs, carriage returns,
+    /// and newlines into single spaces for single-line metadata fields.
+    static func singleLine(_ value: String) -> String {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.unicodeScalars.contains(where: {
+            $0 == "\t" || CharacterSet.newlines.contains($0)
+        }) else {
+            return trimmed
+        }
+        var output = ""
+        output.reserveCapacity(trimmed.count)
+        var pendingSpace = false
+        for scalar in trimmed.unicodeScalars {
+            if scalar == "\t" || CharacterSet.newlines.contains(scalar) {
+                while output.last == " " { output.removeLast() }
+                pendingSpace = true
+            } else if pendingSpace, scalar == " " {
+                continue
+            } else {
+                if pendingSpace {
+                    output.append(" ")
+                    pendingSpace = false
+                }
+                output.unicodeScalars.append(scalar)
+            }
+        }
+        return output
+    }
+}
+
 enum CopyrightNotice {
     static func editableText(from value: String) -> String {
-        let normalized = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = MetadataTextNormalization.singleLine(value)
         guard normalized.first == "©" else { return normalized }
-        return String(normalized.dropFirst())
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return MetadataTextNormalization.singleLine(
+            String(normalized.dropFirst())
+        )
     }
 
     static func prefixed(_ value: String) -> String {
@@ -472,7 +504,7 @@ enum CopyrightNotice {
     }
 
     static func standard(year: Int, author: String) -> String {
-        let normalizedAuthor = author.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedAuthor = MetadataTextNormalization.singleLine(author)
         return normalizedAuthor.isEmpty
             ? "© \(year)"
             : "© \(year) \(normalizedAuthor)"
@@ -3227,7 +3259,7 @@ final class AppSettings: ObservableObject {
     }
 
     private func normalizedMetadataValue(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines)
+        MetadataTextNormalization.singleLine(value)
     }
 
     nonisolated private static func currentSystemUbiquityIdentityFingerprint() -> Data? {

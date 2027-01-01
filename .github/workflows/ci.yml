@@ -82,9 +82,20 @@ jobs:
             -only-testing:ShutterMapTests/GPXAuditRegressionTests \
             -only-testing:ShutterMapTests/MediaAuditRegressionTests \
             -only-testing:ShutterMapTests/PurchaseUnlockRegressionTests \
+            -only-testing:ShutterMapTests/PurchaseAuditRegressionTests \
             -only-testing:ShutterMapTests/PlatformResourceRegressionTests \
             -only-testing:ShutterMapTests/CoordinateConversionRegressionTests \
+            -only-testing:ShutterMapTests/CoordinateImportIntegrationTests \
             -only-testing:ShutterMapTests/TIFFMetadataSafetyRegressionTests \
+            -only-testing:ShutterMapTests/CaptureTimeZoneRegressionTests \
+            -only-testing:ShutterMapTests/LocationAccuracyRegressionTests \
+            -only-testing:ShutterMapTests/MapAppearanceRegressionTests \
+            -only-testing:ShutterMapTests/MapCoordinateRegressionTests \
+            -only-testing:ShutterMapTests/CalendarRenderWindowRegressionTests \
+            -only-testing:ShutterMapTests/PhotoReplacementNoticeTests \
+            -only-testing:ShutterMapTests/CloudSyncSimulationTests \
+            -only-testing:ShutterMapTests/GPXTimeZoneRegressionTests \
+            -only-testing:ShutterMapTests/WorkspaceSyncToolbarRegressionTests \
             test-without-building
 
       - name: Shut down iOS Simulators

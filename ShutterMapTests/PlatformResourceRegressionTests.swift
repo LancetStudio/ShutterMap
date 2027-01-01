@@ -22,9 +22,11 @@ final class PlatformResourceRegressionTests: XCTestCase {
         let root = try XCTUnwrap(app.range(of: "private var appContent: some View {"))
         let environments = try XCTUnwrap(app.range(of: ".environmentObject(store)",
                                                   range: root.upperBound..<app.endIndex))
-        XCTAssertTrue(app[root.upperBound..<environments.lowerBound].contains(
-            ".handlesExternalEvents(preferring: [\".gpx\"], allowing: [])"
+        let routingBlock = app[root.upperBound..<environments.lowerBound]
+        XCTAssertTrue(routingBlock.contains(
+            ".handlesExternalEvents(preferring: Set([\"*\"]), allowing: Set([\"*\"]))"
         ))
+        XCTAssertTrue(routingBlock.contains("allowing: Set([\"*\"])"))
     }
 
     func testPlatformInfoPlistSourcesKeepLocationUsageIOSOnly() throws {

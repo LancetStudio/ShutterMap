@@ -9342,4 +9342,277 @@ extension MediaAuditRegressionTests {
             XCTAssertEqual(outputURL.pathExtension.lowercased(), ext)
         }
     }
+
+    func testXMPControlWhitespaceReferencesRoundTripWithoutSelfLock() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let cases: [(token: String, expected: String)] = [
+            ("&#x9;", "Field\ttab"),
+            ("&#xD;", "Field\rcr"),
+            ("&#xA;", "Field\nlf"),
+            ("&#xD;&#xA;", "Field\r\ncrlf")
+        ]
+        for entry in cases {
+            for isAttribute in [false, true] {
+                let rawValue = entry.expected
+                    .replacingOccurrences(of: "\r", with: "&#xD;")
+                    .replacingOccurrences(of: "\n", with: "&#xA;")
+                    .replacingOccurrences(of: "\t", with: "&#x9;")
+                let body = isAttribute
+                    ? " qa:Memo=\"\(rawValue)\"/>"
+                    : "><qa:Memo>\(rawValue)</qa:Memo></rdf:Description>"
+                let packet = Data(("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+                    + "<rdf:Description rdf:about=\"\" xmlns:qa=\"urn:shuttermap:whitespace-test\"" + body
+                    + "</rdf:RDF></x:xmpmeta>").utf8)
+                XCTAssertNoThrow(try XMPPacketReadWriteSafety.validate(packet),
+                                 "Valid \(entry.token) in \(isAttribute ? "attribute" : "text") must pass validation")
+                let parsed = try XCTUnwrap(CGImageMetadataCreateFromXMPData(packet as CFData))
+                XCTAssertEqual(
+                    CGImageMetadataCopyStringValueWithPath(parsed, nil, "qa:Memo" as CFString) as String?,
+                    entry.expected
+                )
+                let serialized = try XCTUnwrap(CGImageMetadataCreateXMPData(parsed, nil) as Data?)
+                XCTAssertNoThrow(try XMPPacketReadWriteSafety.validate(serialized),
+                                 "ImageIO-serialized \(entry.token) must never self-lock")
+                let reparsed = try XCTUnwrap(CGImageMetadataCreateFromXMPData(serialized as CFData))
+                XCTAssertEqual(
+                    CGImageMetadataCopyStringValueWithPath(reparsed, nil, "qa:Memo" as CFString) as String?,
+                    entry.expected
+                )
+            }
+        }
+
+        for unsafe in [
+            "<r>Bob&#x27;s</r>",
+            "<r>decimal&#10;lf</r>",
+            "<r>decimal&#9;tab</r>",
+            "<r>decimal&#13;cr</r>",
+            "<r><![CDATA[literal &#x9;]]></r>",
+            "<r><![CDATA[literal &#xD;]]></r>",
+            "<r a=&#x9;/>",
+            "<r a=&#xD;/>",
+            "&#x9;<r/>",
+            "<r/>&#xD;",
+            "<r>missing &#x9</r>",
+            "<r 'not-an-attribute&#xD;'/>"
+        ] {
+            XCTAssertThrowsError(
+                try XMPPacketReadWriteSafety.validate(Data(unsafe.utf8)),
+                "Unsafe numeric entity placement must remain rejected: \(unsafe)"
+            )
+        }
+
+        // End-to-end JPEG write followed by clear must not self-lock when XMP contains &#x9; and &#xD;.
+        let source = root.appendingPathComponent("xmp-control-whitespace.jpg")
+        let xmpWithControlChars = """
+        <x:xmpmeta xmlns:x="adobe:ns:meta/">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description rdf:about="" xmlns:audit="https://example.invalid/shuttermap/audit/"
+          audit:AttrNote="Tab&#x9;CR&#xD;end">
+          <audit:TextNote>Line1&#x9;Tabbed&#xD;&#xA;Line2</audit:TextNote>
+        </rdf:Description></rdf:RDF></x:xmpmeta>
+        """
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let dest = try XCTUnwrap(CGImageDestinationCreateWithURL(
+            source as CFURL, UTType.jpeg.identifier as CFString, 1, nil
+        ))
+        let xmpMeta = try XCTUnwrap(CGImageMetadataCreateFromXMPData(Data(xmpWithControlChars.utf8) as CFData))
+        CGImageDestinationAddImageAndMetadata(dest, try XCTUnwrap(context.makeImage()), xmpMeta, [
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitude: 31.23,
+                kCGImagePropertyGPSLatitudeRef: "N",
+                kCGImagePropertyGPSLongitude: 121.47,
+                kCGImagePropertyGPSLongitudeRef: "E"
+            ] as [CFString: Any]
+        ] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(dest))
+        XCTAssertNoThrow(try XMPPacketReadWriteSafety.validateOriginalImage(at: source, type: .jpeg))
+
+        let cleared = await PhotoMetadataService.shared.clearLocations(
+            urls: [source],
+            scope: .location,
+            outputDirectory: root.appendingPathComponent("cleared", isDirectory: true)
+        )
+        guard case .success(let outputURL, .photo) = try XCTUnwrap(cleared.first).outcome else {
+            return XCTFail("Clearing JPEG with &#x9;/&#xD; XMP must succeed without self-locking")
+        }
+        let outputSource = try XCTUnwrap(CGImageSourceCreateWithURL(outputURL as CFURL, nil))
+        let outputMeta = try XCTUnwrap(CGImageSourceCopyMetadataAtIndex(outputSource, 0, nil))
+        XCTAssertEqual(
+            CGImageMetadataCopyStringValueWithPath(outputMeta, nil, "audit:AttrNote" as CFString) as String?,
+            "Tab\tCR\rend"
+        )
+        XCTAssertEqual(
+            CGImageMetadataCopyStringValueWithPath(outputMeta, nil, "audit:TextNote" as CFString) as String?,
+            "Line1\tTabbed\r\nLine2"
+        )
+    }
+
+    func testSingleLineMetadataNormalizationCollapsesControlWhitespace() throws {
+        let suiteName = "ShutterMapSingleLineMetadata.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let settings = AppSettings(
+            defaults: defaults,
+            cloud: nil,
+            notificationCenter: NotificationCenter()
+        )
+        settings.isAuthorMetadataEnabled = true
+        settings.isEmailMetadataEnabled = true
+        settings.isWebsiteMetadataEnabled = true
+        settings.isCopyrightMetadataEnabled = true
+        settings.author = "  Alex\tRivera\r\nStudio  "
+        settings.email = "mail\t@example.invalid\r\n"
+        settings.website = "https://example.invalid/\tpath\npage"
+        settings.copyright = "  ©\t2026\r\nAlex\tRivera  "
+
+        XCTAssertEqual(settings.effectiveAuthor, "Alex Rivera Studio")
+        XCTAssertEqual(settings.effectiveEmail, "mail @example.invalid")
+        XCTAssertEqual(settings.effectiveWebsite, "https://example.invalid/ path page")
+        XCTAssertEqual(CopyrightNotice.editableText(from: settings.copyright), "2026 Alex Rivera")
+        XCTAssertEqual(CopyrightNotice.prefixed(settings.copyright), "© 2026 Alex Rivera")
+        XCTAssertEqual(
+            CopyrightNotice.standard(year: 2026, author: "Alex\t\r\nRivera"),
+            "© 2026 Alex Rivera"
+        )
+
+        let profile = MetadataProfile(settings: settings)
+        XCTAssertEqual(profile.author, "Alex Rivera Studio")
+        XCTAssertEqual(profile.email, "mail @example.invalid")
+        XCTAssertEqual(profile.website, "https://example.invalid/ path page")
+        XCTAssertEqual(profile.copyrightOverride, "© 2026 Alex Rivera")
+    }
+
+    func testClearLocationsCopySuffixReflectsClearScopeForPhotoAndVideo() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        XCTAssertEqual(PhotoMetadataClearScope.location.outputFilenameSuffix, L10n.text("已清除位置"))
+        XCTAssertEqual(PhotoMetadataClearScope.writtenInformation.outputFilenameSuffix, L10n.text("已清除写入信息"))
+        XCTAssertEqual(PhotoMetadataClearScope.all.outputFilenameSuffix, L10n.text("已清除信息"))
+
+        let photo = root.appendingPathComponent("ScopePhoto.jpg")
+        try syntheticJPEG(at: photo)
+        let point = LocationPoint(
+            timestamp: Date(timeIntervalSince1970: 1_750_000_000),
+            latitude: 31.23, longitude: 121.47, altitude: 15,
+            horizontalAccuracy: 5, source: .timedGPS
+        )
+        let rawVideo = try await generatedMovieDateFixture(in: root, type: .mp4, headerDate: point.timestamp)
+        let taggedVideo = try await PhotoMetadataService.shared.writeLibraryResource(
+            sourceURL: rawVideo,
+            originalFilename: "ScopeClip.mp4",
+            point: point,
+            captureDate: point.timestamp,
+            profile: MetadataProfile(
+                author: "Author", email: "", website: "", copyrightOverride: "© 2026 Author",
+                cameraTimeZoneIdentifier: "UTC", cameraClockOffsetSeconds: 0, maxMatchInterval: 60
+            ),
+            outputDirectory: root
+        )
+
+        for scope in PhotoMetadataClearScope.allCases {
+            let photoDir = root.appendingPathComponent("photo-\(scope.rawValue)", isDirectory: true)
+            let photoResults = await PhotoMetadataService.shared.clearLocations(
+                urls: [photo],
+                scope: scope,
+                outputNames: [photo: "ScopePhoto.jpg"],
+                outputDirectory: photoDir
+            )
+            guard case .success(let photoOut, .photo) = try XCTUnwrap(photoResults.first).outcome else {
+                XCTFail("Expected photo clear to succeed for \(scope)")
+                continue
+            }
+            XCTAssertTrue(
+                photoOut.lastPathComponent.hasPrefix("ScopePhoto-\(scope.outputFilenameSuffix)-"),
+                "Unexpected photo clear filename for \(scope): \(photoOut.lastPathComponent)"
+            )
+
+            let videoDir = root.appendingPathComponent("video-\(scope.rawValue)", isDirectory: true)
+            let videoResults = await PhotoMetadataService.shared.clearLocations(
+                urls: [taggedVideo],
+                scope: scope,
+                outputNames: [taggedVideo: "ScopeClip.mp4"],
+                knownMediaKinds: [taggedVideo: .video],
+                outputDirectory: videoDir
+            )
+            guard case .success(let videoOut, .video) = try XCTUnwrap(videoResults.first).outcome else {
+                XCTFail("Expected video clear to succeed for \(scope)")
+                continue
+            }
+            XCTAssertTrue(
+                videoOut.lastPathComponent.hasPrefix("ScopeClip-\(scope.outputFilenameSuffix)-"),
+                "Unexpected video clear filename for \(scope): \(videoOut.lastPathComponent)"
+            )
+        }
+    }
+
+    func testPhotoImportedFileAccessManagesSecurityScopeLifetimeAndViewWiring() throws {
+        let grantedA = URL(fileURLWithPath: "/tmp/imported-a.jpg")
+        let deniedB = URL(fileURLWithPath: "/tmp/imported-b.jpg")
+        let grantedC = URL(fileURLWithPath: "/tmp/imported-c.mov")
+
+        var started: [URL] = []
+        var stopped: [URL] = []
+        do {
+            let access = PhotoImportedFileAccess(
+                [grantedA, deniedB, grantedC],
+                startAccess: { url in
+                    started.append(url)
+                    return url != deniedB
+                },
+                stopAccess: { url in
+                    stopped.append(url)
+                }
+            )
+            XCTAssertEqual(access.urls, [grantedA, deniedB, grantedC])
+            XCTAssertEqual(started, [grantedA, deniedB, grantedC])
+            XCTAssertTrue(stopped.isEmpty, "Access must remain active while holder is retained")
+        }
+        XCTAssertEqual(stopped, [grantedA, grantedC], "Deinit must stop only URLs whose grant succeeded")
+
+        let repository = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let photoTagger = try String(
+            contentsOf: repository.appendingPathComponent("ShutterMap/Views/PhotoTaggerView.swift"),
+            encoding: .utf8
+        )
+        let importStart = try XCTUnwrap(photoTagger.range(of: "private func handleMediaFileImport("))
+        let importEnd = try XCTUnwrap(photoTagger.range(
+            of: "private func sourceActionLabel(",
+            range: importStart.upperBound..<photoTagger.endIndex
+        ))
+        let importBody = String(photoTagger[importStart.lowerBound..<importEnd.lowerBound])
+        XCTAssertTrue(importBody.contains("PhotoImportedFileAccess(urls)"))
+        XCTAssertTrue(importBody.contains("importedFileAccess = fileAccess"))
+
+        let clearStart = try XCTUnwrap(photoTagger.range(of: "private func clearSelectedMediaState("))
+        let clearEnd = try XCTUnwrap(photoTagger.range(
+            of: "private func releaseUnusedRetryOutputSessions(",
+            range: clearStart.upperBound..<photoTagger.endIndex
+        ))
+        let clearBody = String(photoTagger[clearStart.lowerBound..<clearEnd.lowerBound])
+        XCTAssertTrue(clearBody.contains("importedFileAccess = nil"))
+
+        let clearGateStart = try XCTUnwrap(photoTagger.range(of: "private var canClearPhotoLocations: Bool"))
+        let clearGateEnd = try XCTUnwrap(photoTagger.range(
+            of: "private var clearPhotoLocationsButton:",
+            range: clearGateStart.upperBound..<photoTagger.endIndex
+        ))
+        XCTAssertTrue(photoTagger[clearGateStart.lowerBound..<clearGateEnd.lowerBound].contains("isImportingExternalGPX"))
+
+        let undoGateStart = try XCTUnwrap(photoTagger.range(of: "private var canUndoPhotoEdits: Bool"))
+        let undoGateEnd = try XCTUnwrap(photoTagger.range(
+            of: "private var undoPhotoEditsButton:",
+            range: undoGateStart.upperBound..<photoTagger.endIndex
+        ))
+        XCTAssertTrue(photoTagger[undoGateStart.lowerBound..<undoGateEnd.lowerBound].contains("isImportingExternalGPX"))
+        XCTAssertFalse(photoTagger.contains("photos.share-cleared-copies"))
+    }
 }
