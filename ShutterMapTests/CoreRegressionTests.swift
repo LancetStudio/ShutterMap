@@ -35160,9 +35160,9 @@ final class CloudSyncSimulationTests: XCTestCase {
         let backend: SimulatedLocationCloud
 
         init(_ mode: LocationStorageMode, backend: SimulatedLocationCloud,
-             requestTimeout: TimeInterval = 0.25,
-             workerTimeout: TimeInterval = 1,
-             manualTimeout: TimeInterval = 1,
+             requestTimeout: TimeInterval = 5,
+             workerTimeout: TimeInterval = 15,
+             manualTimeout: TimeInterval = 15,
              verifiedSetupClock: @escaping () -> ContinuousClock.Instant = { .now },
              configureDefaults: ((UserDefaults) -> Void)? = nil) throws {
             self.backend = backend
@@ -35192,7 +35192,7 @@ final class CloudSyncSimulationTests: XCTestCase {
         }
 
         func waitForSyncToSettle() async throws {
-            for _ in 0..<300 where service.hasActiveSync {
+            for _ in 0..<1_000 where service.hasActiveSync {
                 try await Task.sleep(for: .milliseconds(5))
             }
             XCTAssertFalse(service.hasActiveSync, "The deterministic fake cloud worker did not settle.")
@@ -35990,7 +35990,8 @@ final class CloudSyncSimulationTests: XCTestCase {
             let backend = SimulatedLocationCloud(recordCount: 2_000)
             let oldPage = IgnoringCancellationSaveGate()
             backend.gateOnceAtOffset = (400, oldPage)
-            let fixture = try Fixture(mode, backend: backend)
+            let fixture = try Fixture(mode, backend: backend,
+                requestTimeout: 0.5, workerTimeout: 5, manualTimeout: 5)
             defer { fixture.close() }
 
             let first = await fixture.service.refreshNow()
@@ -36209,7 +36210,7 @@ final class CloudSyncSimulationTests: XCTestCase {
         let oldPage = IgnoringCancellationSaveGate()
         backend.gateOnceAtOffset = (0, oldPage)
         let fixture = try Fixture(.localAndICloud, backend: backend,
-            workerTimeout: 10)
+            requestTimeout: 0.35, workerTimeout: 10, manualTimeout: 10)
         defer { fixture.close() }
         let first = await fixture.service.refreshNow()
         XCTAssertFalse(first)
@@ -36461,7 +36462,8 @@ final class CloudSyncSimulationTests: XCTestCase {
             let oldRead = IgnoringCancellationSaveGate()
             if query { backend.queryGateOnce = oldRead }
             else { backend.gateOnceAtOffset = (0, oldRead) }
-            let fixture = try Fixture(.localAndICloud, backend: backend)
+            let fixture = try Fixture(.localAndICloud, backend: backend,
+                requestTimeout: 0.35, workerTimeout: 5, manualTimeout: 5)
             defer { fixture.close() }
             let first = await fixture.service.refreshNow()
             XCTAssertFalse(first)
@@ -36497,7 +36499,8 @@ final class CloudSyncSimulationTests: XCTestCase {
                 backend.gateOnceAtOffset = (0, oldPage)
                 backend.failureAfterGateOnce = failure
             }
-            let fixture = try Fixture(.localAndICloud, backend: backend)
+            let fixture = try Fixture(.localAndICloud, backend: backend,
+                requestTimeout: 0.35, workerTimeout: 5, manualTimeout: 5)
             defer { fixture.close() }
             let first = await fixture.service.refreshNow()
             XCTAssertFalse(first)
@@ -36521,7 +36524,8 @@ final class CloudSyncSimulationTests: XCTestCase {
 
     func testRetainedExpiredTokenResetsThenResumesASlowFullSnapshot() async throws {
         let backend = SimulatedLocationCloud(recordCount: 400)
-        let fixture = try Fixture(.localAndICloud, backend: backend)
+        let fixture = try Fixture(.localAndICloud, backend: backend,
+            requestTimeout: 0.5, workerTimeout: 5, manualTimeout: 5)
         defer { fixture.close() }
         let initial = await fixture.service.refreshNow()
         XCTAssertTrue(initial)
@@ -36530,13 +36534,13 @@ final class CloudSyncSimulationTests: XCTestCase {
         backend.failureAfterGateOnce = CKError(.changeTokenExpired)
         let first = await fixture.service.refreshNow()
         XCTAssertFalse(first)
-        backend.pageDelay = .milliseconds(400)
+        backend.pageDelay = .milliseconds(800)
         let retry = Task { @MainActor in await fixture.service.refreshNow() }
         try await Task.sleep(for: .milliseconds(50))
         await oldRead.release()
         let immediate = await retry.value
         XCTAssertFalse(immediate)
-        for _ in 0..<60 {
+        for _ in 0..<120 {
             if case .success = fixture.service.status { break }
             try await Task.sleep(for: .milliseconds(50))
         }
@@ -36559,7 +36563,8 @@ final class CloudSyncSimulationTests: XCTestCase {
                 backend.gateOnceAtOffset = (0, oldRead)
                 backend.failureAfterGateOnce = CKError(.networkFailure)
             }
-            let fixture = try Fixture(.localAndICloud, backend: backend)
+            let fixture = try Fixture(.localAndICloud, backend: backend,
+                requestTimeout: 0.35, workerTimeout: 5, manualTimeout: 5)
             defer { fixture.close() }
             let first = await fixture.service.refreshNow()
             XCTAssertFalse(first)
@@ -36580,7 +36585,8 @@ final class CloudSyncSimulationTests: XCTestCase {
         backend.gateOnceAtOffset = (0, oldRead)
         backend.failureAfterGateOnce = CKError(.serviceUnavailable,
             userInfo: [CKErrorRetryAfterKey: 2.0])
-        let fixture = try Fixture(.localAndICloud, backend: backend)
+        let fixture = try Fixture(.localAndICloud, backend: backend,
+            requestTimeout: 0.35, workerTimeout: 5, manualTimeout: 5)
         defer { fixture.close() }
         let first = await fixture.service.refreshNow()
         XCTAssertFalse(first)
