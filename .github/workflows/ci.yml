@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   build-macos:
-    name: Build macOS Release (GitHub GPLv3)
+    name: Build macOS Release (GitHub Apache-2.0)
     runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
@@ -30,7 +30,7 @@ jobs:
             build
 
   test-ios-simulator:
-    name: Build & Test iOS Simulator (GitHub GPLv3)
+    name: Build & Test iOS Simulator (GitHub Apache-2.0)
     runs-on: macos-26-intel
     timeout-minutes: 40
     steps:

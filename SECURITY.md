@@ -2,7 +2,7 @@
 
 ## 发布渠道边界
 
-- **GitHub 开源渠道（`SHUTTERMAP_CHANNEL=github`）**：公开源码遵循 `GPL-3.0-only`，默认不包含签名 Team ID、私有发布配置或 StoreKit 付费弹窗。
+- **GitHub 开源渠道（`SHUTTERMAP_CHANNEL=github`）**：公开源码遵循 `Apache-2.0`，默认不包含签名 Team ID、私有发布配置或 StoreKit 付费弹窗。
 - **App Store 官方渠道（`SHUTTERMAP_CHANNEL=appstore`）**：仅由 Lancet Studio 在本机通过未入库的 `Config/LocalSigning.xcconfig` 配置签名与官方发布标识后，经 Release Archive 上传 App Store / TestFlight。
 - 严禁向公开仓库提交私钥（`.p8`/`.p12`/`.pem`/`.key`）、本地签名覆写文件（`Config/LocalSigning.xcconfig`）、自动化发布配置或运营敏感材料。
 

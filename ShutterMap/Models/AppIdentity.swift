@@ -1,6 +1,6 @@
 import Foundation
 
-/// Build-configured identifiers that separate open-source GPLv3 builds from
+/// Build-configured identifiers that separate open-source Apache-2.0 builds from
 /// publisher App Store builds without hardcoding signing identities in source.
 enum AppIdentity {
     private static func infoString(_ key: String, fallback: String) -> String {

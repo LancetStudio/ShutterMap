@@ -1,10 +1,10 @@
-// Shared build settings for ShutterMap (public GPL-3.0 repository defaults).
+// Shared build settings for ShutterMap (public Apache-2.0 repository defaults).
 // Override signing and App Store identifiers locally by creating
 // Config/LocalSigning.xcconfig (gitignored).
 
 SHUTTERMAP_CHANNEL = github
 
-// Public open-source GPL-3.0 defaults (no StoreKit paywall, no personal Team ID).
+// Public open-source Apache-2.0 defaults (no StoreKit paywall, no personal Team ID).
 SHUTTERMAP_BUNDLE_ID_github = org.shuttermap.ShutterMap
 SHUTTERMAP_TEAM_github =
 SHUTTERMAP_CODE_SIGN_STYLE_github = Manual

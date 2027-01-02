@@ -2,7 +2,7 @@
 
 开发者：Lancet Studio｜官网：`https://lancet.studio`｜支持：`support@lancet.studio`｜[App Store](https://apps.apple.com/cn/app/shuttermap/id6798739295)｜[隐私政策](https://lancet.studio/privacy/shuttermap/)
 
-**GPLv3 开源 · 原生 SwiftUI（iPhone / iPad / Mac）· 定位数据完全留在用户设备与个人 iCloud 私有库**
+**Apache-2.0 开源 · 原生 SwiftUI（iPhone / iPad / Mac）· 定位数据完全留在用户设备与个人 iCloud 私有库**
 
 ShutterMap 是适用于 iPhone、iPad 和 Mac 的原生 SwiftUI 摄影定位与轨迹匹配应用。iPhone 负责低功耗后台记录地点与生成 GPX，iPad 和 Mac 可通过用户自己的 iCloud 私有库查看同步轨迹或直接导入外部 GPX，并依据拍摄时间无损写入 JPEG、HEIC/HEIF、MOV/MP4/M4V 与 RAW 旁车 XMP 的 GPS 与作者/版权元数据。
 
@@ -35,9 +35,9 @@ ShutterMap 是适用于 iPhone、iPad 和 Mac 的原生 SwiftUI 摄影定位与�
 
 ## 版本渠道说明
 
-- **GitHub 开源社区版（默认 `SHUTTERMAP_CHANNEL=github`）**：基于 GNU GPLv3 开源，免费开放全部功能，无试用期限制、不触发 StoreKit 付费弹窗；使用公开默认命名空间 `org.shuttermap.ShutterMap`，可直接由源码编译与测试。
+- **GitHub 开源社区版（默认 `SHUTTERMAP_CHANNEL=github`）**：基于 Apache License 2.0（`Apache-2.0`）开源，免费开放全部功能，无试用期限制、不触发 StoreKit 付费弹窗；使用公开默认命名空间 `org.shuttermap.ShutterMap`，可直接由源码编译与测试。
   - [下载 ShutterMap 1.2.39（macOS 通用无签名 DMG）](https://github.com/LancetStudio/ShutterMap/releases/download/v1.2.39/ShutterMap-1.2.39-macOS-universal-unsigned.dmg) · [SHA-256 校验值](https://github.com/LancetStudio/ShutterMap/releases/download/v1.2.39/SHA256SUMS.txt)
-- **App Store 官方发行版**：由唯一著作权人 Lancet Studio 正式签名上架 iPhone、iPad 与 Mac，提供官方自动更新、开箱即用的 Apple iCloud 私有云同步与 14 天全功能免费试用（不自动续费）+ 一次性永久买断，支持恢复购买。
+- **App Store 官方发行版**：由 Lancet Studio 正式签名上架 iPhone、iPad 与 Mac，提供官方自动更新、开箱即用的 Apple iCloud 私有云同步与 14 天全功能免费试用（不自动续费）+ 一次性永久买断，支持恢复购买。
 
 ---
 
@@ -85,9 +85,9 @@ zsh Scripts/run-macos-tests.sh
 
 ## 许可证与商标声明 / License & Trademarks
 
-[GNU General Public License v3.0 (`GPL-3.0-only`)](LICENSE)
+[Apache License, Version 2.0 (`Apache-2.0`)](LICENSE) · [NOTICE](NOTICE)
 
-- **商标与品牌边界（GPLv3 第 7(e) 条）**：`GPL-3.0-only` **仅开源源代码**，**不授予**使用 **Lancet Studio** 名称与 Logo、**ShutterMap** 产品名、官方应用图标、商店截图及官方 Bundle ID 的许可；第三方编译、分叉或再分发须替换品牌标识，详见 [TRADEMARKS.md](TRADEMARKS.md)。
-- **商店版与外部贡献**：Copyright © 2026–2027 Lancet Studio。Official App Store releases are distributed separately by Lancet Studio as sole copyright holder. External pull requests containing copyrightable code will not be merged into official App Store commercial releases without a separate written Contributor License Agreement (CLA) — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- **商标与品牌边界（Apache-2.0 第 6 条）**：`Apache-2.0` **仅开源源代码**，**不授予**使用 **Lancet Studio** 名称与 Logo、**ShutterMap** 产品名、官方应用图标、商店截图及官方 Bundle ID 的许可；第三方编译、分叉或再分发须替换品牌标识并保留版权声明，详见 [TRADEMARKS.md](TRADEMARKS.md)。
+- **参与贡献与商店发行**：Copyright © 2026–2027 Lancet Studio。Pull requests are warmly welcomed under `Apache-2.0` (no CLA required); accepted contributions may be included in both the GitHub open-source edition and official App Store releases — 详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 第三方数据与公式致谢详见 [ThirdPartyNotices.txt](ShutterMap/Resources/ThirdPartyNotices.txt)（`MapDisplayRegions.json` 衍生数据库遵循 ODbL 1.0，不影响本应用源码许可证）。

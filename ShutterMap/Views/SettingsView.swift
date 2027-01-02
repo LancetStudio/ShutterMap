@@ -1277,7 +1277,7 @@ struct SettingsView: View {
             }
         } trailing: {
             if !purchase.showsPurchaseControls {
-                Text("GPLv3 开源免费版")
+                Text("Apache 2.0 开源免费版")
                     .foregroundStyle(.secondary)
             } else if hasPermanentlyUnlockedAccess {
                 Text("已永久解锁")
