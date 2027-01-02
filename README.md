@@ -83,10 +83,11 @@ zsh Scripts/run-macos-tests.sh
 
 ---
 
-## 许可证 / License
+## 许可证与商标声明 / License & Trademarks
 
 [GNU General Public License v3.0 (`GPL-3.0-only`)](LICENSE)
 
-Copyright © 2026 Lancet Studio. Official App Store releases are distributed separately by Lancet Studio as sole copyright holder. By submitting a pull request or contribution, you agree that Lancet Studio may include and distribute your contribution under both GPL-3.0-only and the official App Store release terms.
+- **商标与品牌边界（GPLv3 第 7(e) 条）**：`GPL-3.0-only` **仅开源源代码**，**不授予**使用 **Lancet Studio** 名称与 Logo、**ShutterMap** 产品名、官方应用图标、商店截图及官方 Bundle ID 的许可；第三方编译、分叉或再分发须替换品牌标识，详见 [TRADEMARKS.md](TRADEMARKS.md)。
+- **商店版与外部贡献**：Copyright © 2026–2027 Lancet Studio。Official App Store releases are distributed separately by Lancet Studio as sole copyright holder. External pull requests containing copyrightable code will not be merged into official App Store commercial releases without a separate written Contributor License Agreement (CLA) — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 第三方数据与公式致谢详见 [ThirdPartyNotices.txt](ShutterMap/Resources/ThirdPartyNotices.txt)（`MapDisplayRegions.json` 衍生数据库遵循 ODbL 1.0，不影响本应用源码许可证）。
