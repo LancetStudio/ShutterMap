@@ -5265,14 +5265,17 @@ final class LocationAccuracyRegressionTests: XCTestCase {
             backgroundRefreshStatus: { backgroundStatus },
             isLowPowerModeEnabled: { lowPowerMode }
         ) { recorder, _, _, _ in
+            let expectedDisabledMessage = L10n.text("后台 App 刷新已关闭或受限：App 被系统回收后可能无法在后台自动唤醒记录，建议在系统设置中开启后台 App 刷新。")
+            let expectedLowPowerMessage = L10n.text("已开启低电量模式：系统可能会延迟或暂停后台刷新与静止定时补记，待退出低电量模式或打开 App 后会尝试补记符合条件的静止时点。")
+
             recorder.setRecordingEnabled(true)
             let disabledMessage = try XCTUnwrap(recorder.lowPowerBackgroundRefreshGuidance)
-            XCTAssertTrue(disabledMessage.contains("后台 App 刷新"))
+            XCTAssertEqual(disabledMessage, expectedDisabledMessage)
 
             lowPowerMode = true
             recorder.applicationDidBecomeActive()
             let lowPowerMessage = try XCTUnwrap(recorder.lowPowerBackgroundRefreshGuidance)
-            XCTAssertTrue(lowPowerMessage.contains("低电量模式"))
+            XCTAssertEqual(lowPowerMessage, expectedLowPowerMessage)
             XCTAssertNotEqual(disabledMessage, lowPowerMessage)
 
             lowPowerMode = false
